@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { FiCode, FiLayers, FiMousePointer } from 'react-icons/fi';
 import { fetchPublicContent, supabase } from './backend';
 import { CONTENT_KEY, PHOTO_KEY, CV_KEY, defaultPhoto, defaultCv, projects, skillsData } from './data';
 import ProjectPreview from './ProjectPreview';
@@ -16,6 +17,11 @@ const summaries = {
 
 const currentView = () => ['about', 'contact'].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'work';
 const easeOut = [0.22, 1, 0.36, 1];
+const capabilities = [
+  { title: 'Frontend experiences', text: 'Responsive interfaces with React and TypeScript.', icon: FiCode, tone: 'sage' },
+  { title: 'Connected applications', text: 'APIs, authentication, and dependable data flows.', icon: FiLayers, tone: 'lilac' },
+  { title: 'Interaction & polish', text: 'Motion, accessibility, and the final details.', icon: FiMousePointer, tone: 'peach' },
+];
 const reveal = (reduced, delay = 0) => ({
   initial: reduced ? false : { opacity: 0, y: 22 },
   whileInView: { opacity: 1, y: 0 },
@@ -31,7 +37,7 @@ function ScrollProgress() {
 
 const ProjectCard = React.forwardRef(function ProjectCard({ project, index, onOpen, reduced }, ref) {
   const present = useIsPresent();
-  return <motion.article ref={ref} layout={reduced ? false : 'position'} className={`gallery-card ${index < 2 ? 'gallery-card-featured' : ''}`} aria-hidden={!present || undefined}
+  return <motion.article ref={ref} layout={reduced ? false : 'position'} className={`gallery-card card-${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')} ${index < 2 ? 'gallery-card-featured' : ''}`} aria-hidden={!present || undefined}
     initial={reduced ? false : { opacity: 0, y: 35 }}
     animate={reduced ? { opacity: 1, y: 0 } : undefined}
     whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.12 }}
@@ -39,9 +45,13 @@ const ProjectCard = React.forwardRef(function ProjectCard({ project, index, onOp
     transition={reduced ? { duration: 0 } : { layout: { type: 'spring', stiffness: 330, damping: 34 }, opacity: { duration: 0.3 }, y: { duration: 0.55, delay: Math.min(index, 3) * 0.075, ease: easeOut }, scale: { duration: 0.2 } }}>
     <motion.button type="button" className="project-card-button" onClick={() => onOpen(project)} aria-label={`View ${project.title} case study`} tabIndex={present ? undefined : -1} whileHover={reduced ? undefined : { y: -7 }} whileFocus={reduced ? undefined : { y: -3 }} whileTap={reduced ? undefined : { scale: 0.99 }} transition={{ duration: reduced ? 0 : 0.25, ease: easeOut }}>
       <span className={`project-visual visual-${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} aria-hidden="true"><ProjectPreview project={project} /><span className="card-open-mark">↗</span></span>
-      <span className="gallery-card-heading"><span>{project.title}</span><span className="gallery-card-arrow" aria-hidden="true">↗</span></span>
-      <span className="gallery-card-summary">{summaries[project.title] || project.category || project.description}</span>
-      <span className="gallery-card-technologies">{tagsFor(project).slice(0, 3).join(' / ')}</span>
+      <span className="gallery-card-body">
+        <span className="card-meta"><span className="project-category-label">{project.category || 'Web development'}</span>{project.year && <span className="project-year">{project.year}</span>}</span>
+        <span className="gallery-card-heading"><span>{project.title}</span><span className="gallery-card-arrow" aria-hidden="true">↗</span></span>
+        <span className="gallery-card-summary">{summaries[project.title] || project.category || project.description}</span>
+        <span className="gallery-card-technologies">{tagsFor(project).slice(0, 3).map(tag => <span key={tag}>{tag}</span>)}</span>
+        <span className="card-view-button">View case study <span aria-hidden="true">↗</span></span>
+      </span>
     </motion.button>
   </motion.article>;
 });
@@ -220,7 +230,7 @@ export default function Portfolio() {
               <motion.p className="eyebrow" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.1, duration: reducedMotion ? 0 : 0.5 }}>Kalab Awoke / Full-stack developer</motion.p>
               <h1 id="intro-title" aria-label="Full-stack development, with an eye for design."><span className="hero-title-line"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.12, ease: easeOut }}>Full-stack development,</motion.span></span>{' '}<span className="hero-title-line hero-title-muted"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.24, ease: easeOut }}>with an eye for design.</motion.span></span></h1>
               <motion.p className="hero-description" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.38, duration: reducedMotion ? 0 : 0.6, ease: easeOut }}>I build websites and applications with clear interfaces and reliable foundations.</motion.p>
-              <motion.div className="hero-actions" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.48, duration: reducedMotion ? 0 : 0.55, ease: easeOut }}><a className="solid-button" href="#selected-work">Explore my work <span aria-hidden="true">↓</span></a><a className="text-link" href="#about">A little about me <span aria-hidden="true">↗</span></a></motion.div>
+              <motion.div className="hero-actions" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.48, duration: reducedMotion ? 0 : 0.55, ease: easeOut }}><a className="solid-button" href="#selected-work">Explore my work <span aria-hidden="true">↓</span></a><a className="outline-button" href="#about">A little about me <span aria-hidden="true">↗</span></a></motion.div>
             </div>
             <motion.div className="hero-profile" initial={reducedMotion ? false : { opacity: 0, x: 24, y: 10 }} animate={{ opacity: 1, x: 0, y: 0 }} transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 95, damping: 22, delay: 0.2 }}>
               <div className={`portrait-frame ${photo === defaultPhoto && !portraitFailed ? 'portrait-original' : ''}`}><img src={portraitFailed ? '/avatar-placeholder.svg' : photo} onError={() => { if (!portraitFailed) setPortraitFailed(true); }} alt="Kalab Awoke" width="160" height="176" /></div>
@@ -239,6 +249,7 @@ export default function Portfolio() {
             {!availableProjects.length && <motion.div className="empty-work" {...reveal(reducedMotion)}><h3>{search ? 'No matching projects.' : 'New work is on the way.'}</h3><p>{search ? 'Try a project name or a technology like React.' : 'Get in touch to talk about what we can build.'}</p><button className="text-link" onClick={() => search ? setQuery('') : navigate('contact')}>{search ? 'Clear search' : "Let's talk ↗"}</button></motion.div>}
             <p className="sr-only" role="status" aria-live="polite">Showing {availableProjects.length} of {allProjects.length} projects.</p>
           </section>
+          <section className="capability-grid" aria-label="What I help with">{capabilities.map(({ title, text, icon: Icon, tone }, index) => <motion.article key={title} className={`capability-box capability-${tone}`} {...reveal(reducedMotion, index * 0.06)} whileHover={reducedMotion ? undefined : { y: -3, transition: { duration: 0.2 } }}><span className="capability-icon" aria-hidden="true"><Icon /></span><div><h3>{title}</h3><p>{text}</p></div></motion.article>)}</section>
           <motion.section className="collaboration-section" aria-labelledby="collaboration-title" {...reveal(reducedMotion)}><div><p className="eyebrow">Have a project in mind?</p><h2 id="collaboration-title">Let's make something useful.</h2><p>A good idea deserves a thoughtful build.</p></div><a className="solid-button" href="#contact">Start a conversation <span aria-hidden="true">↗</span></a></motion.section>
         </>}
         {view === 'about' && <section className="section-page" aria-labelledby="about-title">

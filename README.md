@@ -6,6 +6,8 @@ Light editorial portfolio for Kalab Awoke, built with React, Vite, and Supabase 
 
 The public site uses a desktop project gallery: two large featured cards followed by a three-column row, with search by project name, category, or technology. All five projects can be opened directly from the grid. On phones, the gallery becomes a single readable column.
 
+The visual system pairs a warm ivory canvas with navy primary actions and sage, peach, and lilac panels. Project cards have category labels, technology tags, and a visible case-study action. Three capability boxes summarize the existing frontend, full-stack, and interaction work. About and Contact use the same panel and button styles.
+
 Work, About, and Contact have dedicated views at `#work`, `#about`, and `#contact`, including browser history and direct links. Project details open in a native dialog with keyboard focus handling and Escape to close. The layout adapts to phones and respects reduced-motion preferences. The public site's styles live in `src/editorial.css`; the admin continues to use `src/styles.css`.
 
 Motion includes a staged introduction, project reveals on scroll, card hover and press feedback, animated search-result rearrangement, page transitions, and dialog entrance/exit animations. A slim scroll-progress line tracks the page. The footer's motion control remembers the visitor's preference; operating-system reduced-motion settings also take priority.
