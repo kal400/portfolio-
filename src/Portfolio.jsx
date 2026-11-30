@@ -4,6 +4,7 @@ import { FiCode, FiLayers, FiMousePointer } from 'react-icons/fi';
 import { fetchPublicContent, supabase } from './backend';
 import { CONTENT_KEY, PHOTO_KEY, CV_KEY, defaultPhoto, defaultCv, projects, skillsData } from './data';
 import ProjectPreview from './ProjectPreview';
+import PortraitArt from './PortraitArt';
 import './editorial.css';
 
 const EMAIL = 'kaleabawoe@gmail.com';
@@ -231,13 +232,12 @@ export default function Portfolio() {
           <section className="home-hero" aria-labelledby="intro-title">
             <div className="hero-copy">
               <motion.p className="eyebrow" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.1, duration: reducedMotion ? 0 : 0.5 }}>Kalab Awoke / Full-stack developer</motion.p>
-              <h1 id="intro-title" aria-label="Full-stack development, with an eye for design."><span className="hero-title-line"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.12, ease: easeOut }}>Full-stack development,</motion.span></span>{' '}<span className="hero-title-line hero-title-muted"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.24, ease: easeOut }}>with an eye for design.</motion.span></span></h1>
+              <h1 id="intro-title" aria-label="Full-stack development, with an eye for design."><span className="hero-title-line"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.12, ease: easeOut }}>Full-stack development,</motion.span></span>{' '}<span className="hero-title-line hero-title-muted"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.24, ease: easeOut }}>with an eye<span className="hero-title-break">for design.</span></motion.span></span></h1>
               <motion.p className="hero-description" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.38, duration: reducedMotion ? 0 : 0.6, ease: easeOut }}>I build websites and applications with clear interfaces and reliable foundations.</motion.p>
               <motion.div className="hero-actions" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.48, duration: reducedMotion ? 0 : 0.55, ease: easeOut }}><a className="solid-button" href="#selected-work">Explore my work <span aria-hidden="true">↓</span></a><a className="outline-button" href="#about">A little about me <span aria-hidden="true">↗</span></a></motion.div>
             </div>
             <motion.div className="hero-profile" initial={reducedMotion ? false : { opacity: 0, x: 24, y: 10 }} animate={{ opacity: 1, x: 0, y: 0 }} transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 95, damping: 22, delay: 0.2 }}>
-              <div className={`portrait-frame ${photo === defaultPhoto && !portraitFailed ? 'portrait-original' : ''}`}><img src={portraitFailed ? '/avatar-placeholder.svg' : photo} onError={() => { if (!portraitFailed) setPortraitFailed(true); }} alt="Kalab Awoke" width="196" height="196" /></div>
-              <p className="profile-caption"><span>Based in</span><strong>Addis Ababa</strong>Ethiopia</p>
+              <PortraitArt src={portraitFailed ? '/avatar-placeholder.svg' : photo === defaultPhoto ? '/images/kalab-cutout.png' : photo} onError={() => { if (!portraitFailed) setPortraitFailed(true); }} />
             </motion.div>
           </section>
 
