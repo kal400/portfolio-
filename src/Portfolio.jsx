@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, useIsPresent, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { FiCode, FiLayers, FiMousePointer } from 'react-icons/fi';
 import { fetchPublicContent, supabase } from './backend';
 import { CONTENT_KEY, PHOTO_KEY, CV_KEY, defaultPhoto, defaultCv, projects, skillsData } from './data';
@@ -158,6 +158,9 @@ export default function Portfolio() {
   const systemReduced = useReducedMotion();
   const [motionPaused, setMotionPaused] = useState(() => readLocal('kalab-motion-paused', false));
   const reducedMotion = Boolean(systemReduced || motionPaused);
+  const [headerScrolled, setHeaderScrolled] = useState(() => window.scrollY > 8);
+  const { scrollY } = useScroll();
+  useMotionValueEvent(scrollY, 'change', position => setHeaderScrolled(position > 8));
 
   useEffect(() => { writeLocal('kalab-motion-paused', motionPaused); }, [motionPaused]);
   useEffect(() => { document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'full'; }, [reducedMotion]);
@@ -216,7 +219,7 @@ export default function Portfolio() {
     <div className="portfolio-shell" data-motion={reducedMotion ? 'reduced' : 'full'}>
       {!reducedMotion && <ScrollProgress />}
       <a href="#main-content" className="skip-link">Skip to content</a>
-      <motion.header className="site-header" initial={reducedMotion ? false : { opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.55, ease: easeOut }}>
+      <motion.header className={`site-header ${headerScrolled ? 'is-scrolled' : ''}`} initial={reducedMotion ? false : { opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.55, ease: easeOut }}>
         <a href="#work" className="site-wordmark" aria-label="Kalab Awoke home">Kalab Awoke <span>/ Developer</span></a>
         <nav aria-label="Main navigation">{[['work', 'Work'], ['about', 'About'], ['contact', 'Contact']].map(([id, label]) => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}{view === id && <motion.span className="nav-active-line" layoutId="active-page-underline" transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 32 }} />}</a>)}<a className="header-email" href={`mailto:${EMAIL}`} aria-label="Email Kalab">Let's talk <span aria-hidden="true">↗</span></a></nav>
       </motion.header>
