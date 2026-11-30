@@ -4,11 +4,11 @@ Light editorial portfolio for Kalab Awoke, built with React, Vite, and Supabase 
 
 ## Portfolio layout
 
-The public site uses a single project spotlight, with Form Studio selected first. Visitors can choose any project from the horizontal selector or use the previous/next controls. The selector also supports the left/right arrow keys, Home, and End. All five existing projects remain available.
+The public site uses a compact project browser, with Form Studio selected first. All five projects are visible in the desktop selector, with search by project name, category, or technology. Visitors can choose a project directly or use the previous/next controls. The selector also supports the left/right arrow keys, Home, and End.
 
-About, contact, and project details open in native dialogs with keyboard focus handling and Escape to close. The layout adapts to phones and respects reduced-motion preferences. The public site's styles live in `src/editorial.css`; the admin continues to use `src/styles.css`.
+Work, About, and Contact have dedicated views at `#work`, `#about`, and `#contact`, including browser history and direct links. Project details open in a native dialog with keyboard focus handling and Escape to close. The layout adapts to phones and respects reduced-motion preferences. The public site's styles live in `src/editorial.css`; the admin continues to use `src/styles.css`.
 
-The existing project data, Supabase content loading, custom project images, profile photo, and CV settings are retained. Built-in previews for the three sample projects are illustrative interfaces; a custom image set in the CMS replaces a built-in preview. Add the actual live and source URLs to the project records before publishing; the supplied sample records currently link to the GitHub profile. Set the footer LinkedIn URL to the owner's profile before publishing.
+The existing project data, Supabase content loading, custom project images, profile photo, and CV settings are retained. Built-in previews for the three sample projects are illustrative interfaces; a custom image set in the CMS replaces a built-in preview. Add the actual live and source URLs to the project records before publishing; the supplied sample records currently link to the GitHub profile.
 
 With Supabase configured, the contact form saves messages through the existing backend. Without it, the form prepares an email draft for the visitor to send; it does not report an unsent draft as a delivered message.
 
