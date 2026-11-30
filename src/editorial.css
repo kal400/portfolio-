@@ -60,12 +60,13 @@ html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-height) + 
 .hero-description { color: #707a77; line-height: 1.65; font-size: 15px; max-width: 70ch; margin-top: 14px; }
 .hero-actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; font-size: 13px; }
 .hero-actions .solid-button { display: inline-flex; align-items: center; gap: 24px; font-size: 13px; padding: 12px 18px; }
-.hero-profile { justify-self: end; display: flex; align-items: flex-start; gap: 20px; width: 280px; }
-.portrait-frame { width: 148px; height: 174px; border-radius: 5px; overflow: hidden; flex-shrink: 0; background: #e8e7e1; }
-.portrait-frame img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 34%; }
-.portrait-original img { transform: scale(1.85); transform-origin: 50% 43%; }
-.hero-profile > p { font-size: 11px; color: #5e6c67; line-height: 1.65; padding-top: 8px; }
-.hero-profile > p > span { display: block; color: #929a96; margin-top: 14px; }
+.hero-profile { justify-self: end; display: flex; align-items: center; gap: 18px; width: 280px; padding: 18px; background: #e7ede7; border: 1px solid #dbe3db; border-radius: 18px; }
+.portrait-frame { width: 112px; height: 112px; border-radius: 50%; overflow: hidden; flex-shrink: 0; background: #d8ded8; border: 3px solid #faf9f6; }
+.portrait-frame img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; filter: grayscale(1) contrast(.96) brightness(1.04); }
+.portrait-original img { transform: scale(1.8); transform-origin: 50% 48%; }
+.profile-caption { min-width: 0; font-size: 11px; color: #66746b; line-height: 1.6; }
+.profile-caption > span { display: block; color: #718175; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 7px; }
+.profile-caption > strong { display: block; color: var(--ink); font-size: 14px; font-weight: 550; letter-spacing: -.3px; }
 .gallery-section { border-top: 1px solid #dcdfd9; padding-top: 24px; scroll-margin-top: 18px; }
 .gallery-toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; margin-bottom: 22px; }
 .gallery-toolbar .eyebrow { margin-bottom: 6px; font-size: 9px; }
@@ -323,9 +324,9 @@ html[data-motion="reduced"] { scroll-behavior: auto; }
   .portfolio-shell { width: calc(100% - 64px); }
   .home-hero { grid-template-columns: minmax(0, 1fr) 190px; gap: 36px; padding: 32px 0; }
   .hero-copy h1 { font-size: 41px; }
-  .hero-profile { width: 190px; flex-direction: column; align-items: flex-end; gap: 10px; }
-  .hero-profile > p { font-size: 10px; padding: 0; width: 148px; }
-  .hero-profile > p > span { display: none; }
+  .hero-profile { width: 190px; flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
+  .profile-caption { text-align: center; }
+  .profile-caption > span { margin-bottom: 3px; }
   .hero-description { font-size: 14px; }
   .gallery-toolbar h2 { font-size: 22px; }
   .project-search { width: 235px; }
@@ -346,15 +347,16 @@ html[data-motion="reduced"] { scroll-behavior: auto; }
   .site-wordmark > span { display: none; }
   .site-header nav { gap: 22px; font-size: 13px; }
   .site-header nav > .header-email { display: none; }
-  .home-hero { grid-template-columns: minmax(0, 1fr) 110px; gap: 22px; padding: 29px 0; align-items: start; }
+  .home-hero { grid-template-columns: minmax(0, 1fr) 140px; gap: 22px; padding: 29px 0; align-items: center; }
   .hero-copy h1 { font-size: 34px; letter-spacing: -1.15px; }
   .hero-description { font-size: 13px; line-height: 1.7; margin-top: 14px; }
   .hero-actions { gap: 19px; font-size: 12px; margin-top: 18px; }
   .hero-actions .solid-button { padding: 10px 14px; font-size: 12px; gap: 16px; }
   .hero-actions .outline-button { padding: 10px 14px; font-size: 12px; gap: 10px; }
-  .hero-profile { width: 110px; padding-top: 24px; }
-  .portrait-frame { width: 110px; height: 132px; }
-  .hero-profile > p { width: 110px; font-size: 9px; }
+  .hero-profile { width: 140px; padding: 14px; }
+  .portrait-frame { width: 84px; height: 84px; }
+  .profile-caption { font-size: 10px; }
+  .profile-caption > strong { font-size: 13px; }
   .eyebrow { font-size: 9px; letter-spacing: .8px; margin-bottom: 10px; }
   .gallery-section { padding-top: 20px; }
   .gallery-toolbar { align-items: flex-start; flex-direction: column; gap: 16px; margin-bottom: 19px; }
@@ -389,10 +391,10 @@ html[data-motion="reduced"] { scroll-behavior: auto; }
   .hero-copy h1 { font-size: 34px; line-height: 1.13; letter-spacing: -1.2px; }
   .hero-description { font-size: 14px; line-height: 1.65; max-width: 39ch; }
   .hero-actions { font-size: 12px; margin-top: 18px; }
-  .hero-profile { flex-direction: row; width: auto; padding-top: 20px; justify-self: start; align-items: center; gap: 11px; }
-  .portrait-frame { width: 42px; height: 47px; border-radius: 3px; }
-  .hero-profile > p { width: auto; font-size: 10px; }
-  .hero-profile > p > span { display: block; margin-top: 2px; }
+  .hero-profile { flex-direction: row; width: 100%; margin-top: 20px; padding: 12px 16px; justify-self: start; gap: 15px; border-radius: 14px; }
+  .portrait-frame { width: 64px; height: 64px; border-width: 2px; }
+  .profile-caption { font-size: 10px; text-align: left; }
+  .profile-caption > span { font-size: 8px; margin-bottom: 2px; }
   .gallery-toolbar h2 { font-size: 22px; max-width: 24ch; align-items: flex-start; }
   .gallery-toolbar h2 > span { padding-top: 4px; }
   .project-gallery { grid-template-columns: minmax(0, 1fr); row-gap: 27px; }

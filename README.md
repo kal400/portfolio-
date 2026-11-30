@@ -8,6 +8,8 @@ The public site uses a desktop project gallery: two large featured cards followe
 
 The visual system pairs a warm ivory canvas with navy primary actions and sage, peach, and lilac panels. Project cards have category labels, technology tags, and a visible case-study action. Three capability boxes summarize the existing frontend, full-stack, and interaction work. About and Contact use the same panel and button styles.
 
+The hero uses a compact sage profile panel with a circular monochrome portrait and a location caption. The portrait treatment uses CSS, preserves the original image, and also applies to photos supplied through the CMS.
+
 Work, About, and Contact have dedicated views at `#work`, `#about`, and `#contact`, including browser history and direct links. Project details open in a native dialog with keyboard focus handling and Escape to close. The layout adapts to phones and respects reduced-motion preferences. The public site's styles live in `src/editorial.css`; the admin continues to use `src/styles.css`.
 
 Navigation stays at the top while scrolling, with a subtle background and shadow. In-page links account for the header height on desktop and phones so headings remain visible.
