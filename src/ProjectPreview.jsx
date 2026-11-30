@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { projects } from './data';
 
 const assets = {
@@ -8,6 +8,7 @@ const assets = {
 
 function PreviewImage({ src, alt, className = '' }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [src]);
   return failed
     ? <div className={`preview-image-fallback ${className}`} role="img" aria-label={alt} />
     : <img className={className} src={src} alt={alt} onError={() => setFailed(true)} />;
@@ -79,6 +80,19 @@ function EditorialPreview() {
   );
 }
 
+function WorkflowPreview() {
+  const columns = [
+    ['Planned', ['Project search', 'Account settings']],
+    ['In progress', ['Dashboard layout', 'API integration']],
+    ['Complete', ['Navigation', 'Release checklist']],
+  ];
+  return <div className="workflow-preview"><div className="workflow-header"><strong>◫ &nbsp; Ops Board</strong><span>Workspace / Product</span><span className="workflow-avatar">K</span></div><div className="workflow-title"><h3>Product workspace</h3><span>Board &nbsp; / &nbsp; Overview</span></div><div className="workflow-columns">{columns.map(([title, items], index) => <div className="workflow-column" key={title}><div className="workflow-column-title"><span className={`workflow-dot dot-${index}`} />{title}<span>2</span></div>{items.map((item, itemIndex) => <div className="workflow-card" key={item}><small>{index === 2 ? 'Completed' : itemIndex ? 'Development' : 'Interface'}</small><strong>{item}</strong><div><span>Product team</span><i>{index === 2 ? '✓' : 'K'}</i></div></div>)}</div>)}</div></div>;
+}
+
+function CommercePreview() {
+  return <div className="commerce-preview"><div className="commerce-header"><strong>market home.</strong><span>Lighting &nbsp; Furniture &nbsp; Objects</span><span>Bag (0)</span></div><div className="commerce-product"><div className="commerce-product-art"><svg viewBox="0 0 250 220" aria-hidden="true"><ellipse cx="131" cy="201" rx="66" ry="6" fill="#c7c0af" /><path d="M128 190 V86 Q128 56 155 56" fill="none" stroke="#7d6f54" strokeWidth="7" /><path d="M103 190 Q128 180 153 190 L162 198 H94 Z" fill="#8c7d60" /><path d="M115 85 Q145 23 181 72 L184 86 Z" fill="#b9aa87" /><ellipse cx="149" cy="86" rx="35" ry="7" fill="#e6d5a7" /><path d="M131 194 V89" stroke="#b8a888" strokeWidth="2" /></svg><span>Objects for everyday living.</span></div><div className="commerce-product-copy"><span className="preview-eyebrow">The lighting collection</span><h3>A softer<br />kind of light.</h3><p>Considered form. Everyday function.</p><strong>Arc Table Light <span>$129</span></strong><div className="commerce-swatches"><i /><i /><i /></div><span className="commerce-shop">Discover the collection &nbsp; ↗</span></div></div></div>;
+}
+
 export default function ProjectPreview({ project }) {
   const title = project.title.toLowerCase();
   const original = projects.find(item => item.title.toLowerCase() === title);
@@ -86,6 +100,8 @@ export default function ProjectPreview({ project }) {
   if (!hasCustomImage && title === 'form studio') return <ArchitecturePreview />;
   if (!hasCustomImage && title === 'nova finance') return <FinancePreview />;
   if (!hasCustomImage && title === 'field notes') return <EditorialPreview />;
+  if (!hasCustomImage && title === 'ops board') return <WorkflowPreview />;
+  if (!hasCustomImage && title === 'market home') return <CommercePreview />;
   return (
     <div className="custom-preview">
       {project.image_url ? <PreviewImage src={project.image_url} alt={`${project.title} preview`} /> : <div className="custom-preview-title">{project.title}<span>{project.category}</span></div>}

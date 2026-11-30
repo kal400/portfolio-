@@ -97,24 +97,16 @@ export default function Portfolio() {
   const [content, setContent] = useState(() => readLocal(CONTENT_KEY, {}));
   const [photo, setPhoto] = useState(() => readLocal(PHOTO_KEY, defaultPhoto, false));
   const [cv, setCv] = useState(() => readLocal(CV_KEY, defaultCv));
-  const [activeId, setActiveId] = useState(null);
   const [view, setView] = useState(currentView);
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState(null);
   const [portraitFailed, setPortraitFailed] = useState(false);
-  const tabRefs = useRef([]);
-  const tabsRef = useRef(null);
 
-  const allProjects = (Array.isArray(content?.projects) && content.projects.length ? content.projects : projects)
+  const allProjects = (Array.isArray(content?.projects) && content.projects.length ? content.projects : [projects[1], projects[0], ...projects.slice(2)])
     .filter(p => p && typeof p.title === 'string' && p.published !== false);
   const search = query.trim().toLowerCase();
   const availableProjects = allProjects.filter(project => [project.title, project.category, ...tagsFor(project)].filter(Boolean).join(' ').toLowerCase().includes(search));
-  const initialIndex = Math.max(0, availableProjects.findIndex(p => p.title.toLowerCase() === 'form studio'));
-  const foundIndex = availableProjects.findIndex(p => keyFor(p) === activeId);
-  const activeIndex = foundIndex >= 0 ? foundIndex : initialIndex;
-  const activeProject = availableProjects[activeIndex];
   const visibleSkills = Array.isArray(content?.skills) && content.skills.length ? content.skills : skillsData;
-  const selectedKey = activeProject ? keyFor(activeProject) : '';
   const closeDialog = () => setDialog(null);
 
   function navigate(nextView) {
@@ -157,33 +149,6 @@ export default function Portfolio() {
   }, []);
 
   useEffect(() => { setPortraitFailed(false); }, [photo]);
-  useEffect(() => {
-    const tab = tabRefs.current[activeIndex];
-    const list = tabsRef.current;
-    if (!tab || !list) return;
-    const revealTab = () => {
-      const left = tab.offsetLeft - list.offsetLeft;
-      list.scrollLeft = Math.max(0, left - (list.clientWidth - tab.offsetWidth) / 2);
-    };
-    revealTab();
-    const observer = new ResizeObserver(revealTab);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [selectedKey, activeIndex, view, search]);
-
-  function selectProject(index, focus = false) {
-    if (!availableProjects.length) return;
-    const nextIndex = (index + availableProjects.length) % availableProjects.length;
-    setActiveId(keyFor(availableProjects[nextIndex]));
-    if (focus) tabRefs.current[nextIndex]?.focus();
-  }
-
-  function navigateTabs(event) {
-    const next = { ArrowRight: activeIndex + 1, ArrowLeft: activeIndex - 1, Home: 0, End: availableProjects.length - 1 }[event.key];
-    if (next !== undefined) { event.preventDefault(); selectProject(next, true); }
-  }
-
-  const activeNumber = String(allProjects.indexOf(activeProject) + 1).padStart(2, '0');
   const projectDialog = dialog?.type === 'project' ? dialog.project : null;
 
   return (
@@ -195,36 +160,39 @@ export default function Portfolio() {
       </header>
 
       <main id="main-content" className="app-main">
-        {view === 'work' && <>
-        <section className="intro" aria-labelledby="intro-title">
-          <div className="intro-main"><p className="eyebrow">Full-stack developer · Addis Ababa</p><h1 id="intro-title">Thoughtful products. Built to work.</h1><p className="intro-description">I'm Kalab. I build clear interfaces and the reliable systems behind them.</p></div>
-          <div className="intro-person"><div className={`portrait-frame ${photo === defaultPhoto && !portraitFailed ? 'portrait-original' : ''}`}><img src={portraitFailed ? '/avatar-placeholder.svg' : photo} onError={() => { if (!portraitFailed) setPortraitFailed(true); }} alt="Kalab Awoke" width="56" height="56" /></div><div><strong>Kalab Awoke</strong><span>Frontend & full-stack</span><a href="#about">More about me ↗</a></div></div>
-        </section>
 
-        <section id="selected-work" className="work-section" aria-label="Selected work">
-          <div className="work-toolbar"><div><h2>Selected projects <span>{allProjects.length}</span></h2><p>Explore the work, the approach, and the details.</p></div><label className="project-search"><span aria-hidden="true">⌕</span><input aria-label="Search projects" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search projects or technologies" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search">×</button>}</label></div>
-          {activeProject ? <>
-            <div className="project-navigation">
-              <div className="project-tabs" role="tablist" aria-label="Choose a project" onKeyDown={navigateTabs} ref={tabsRef}>
-                {availableProjects.map((project, index) => <button ref={element => { tabRefs.current[index] = element; }} id={`project-tab-${index}`} key={keyFor(project)} type="button" role="tab" aria-selected={index === activeIndex} aria-controls="project-panel" tabIndex={index === activeIndex ? 0 : -1} onClick={() => selectProject(index)} className={`project-tab ${index === activeIndex ? 'is-selected' : ''}`}><span className="tab-number">{String(allProjects.indexOf(project) + 1).padStart(2, '0')}</span><span className="tab-copy"><strong>{project.title}</strong><span>{tagsFor(project).slice(0, 2).join(' · ') || project.category || 'Web development'}</span></span></button>)}
-              </div>
-              <div className="project-arrows"><button className="icon-button" onClick={() => selectProject(activeIndex - 1)} disabled={availableProjects.length < 2} aria-label="Previous project">←</button><button className="icon-button" onClick={() => selectProject(activeIndex + 1)} disabled={availableProjects.length < 2} aria-label="Next project">→</button></div>
+        {view === 'work' && <>
+          <section className="home-hero" aria-labelledby="intro-title">
+            <div className="hero-copy">
+              <p className="eyebrow">Kalab Awoke / Full-stack developer</p>
+              <h1 id="intro-title">Full-stack development,<br /><span>with an eye for design.</span></h1>
+              <p className="hero-description">I build websites and applications with clear interfaces and reliable foundations.</p>
+              <div className="hero-actions"><a className="solid-button" href="#selected-work">Explore my work <span aria-hidden="true">↓</span></a><a className="text-link" href="#about">A little about me <span aria-hidden="true">↗</span></a></div>
             </div>
-            <div id="project-panel" className="project-spotlight" role="tabpanel" aria-labelledby={`project-tab-${activeIndex}`} tabIndex={0}>
-              <div className="spotlight-preview" key={`preview-${selectedKey}`}><ProjectPreview project={activeProject} /></div>
-              <div className="spotlight-copy" key={`copy-${selectedKey}`}>
-                <p className="project-index">{activeNumber} / Selected work</p>
-                <h2>{activeProject.title}</h2>
-                <p className="project-summary">{summaries[activeProject.title] || activeProject.description}</p>
-                {summaries[activeProject.title] && <p className="project-description">{activeProject.description}</p>}
-                <p className="project-technologies">{tagsFor(activeProject).slice(0, 3).join(' · ')}</p>
-                <div className="spotlight-actions"><button className="solid-button" onClick={() => setDialog({ type: 'project', project: activeProject })}>View case study <span aria-hidden="true">↗</span></button>{(activeProject.githubUrl || activeProject.repo_url) && <ExternalLink href={activeProject.githubUrl || activeProject.repo_url}>Source</ExternalLink>}</div>
-              </div>
+            <div className="hero-profile">
+              <div className={`portrait-frame ${photo === defaultPhoto && !portraitFailed ? 'portrait-original' : ''}`}><img src={portraitFailed ? '/avatar-placeholder.svg' : photo} onError={() => { if (!portraitFailed) setPortraitFailed(true); }} alt="Kalab Awoke" width="160" height="176" /></div>
+              <p>Addis Ababa, Ethiopia <span>Frontend craft. Full-stack thinking.</span></p>
             </div>
-            <p className="sr-only" role="status" aria-live="polite">Showing {activeProject.title}, project {activeIndex + 1} of {availableProjects.length}.</p>
-          </> : <div className="empty-work"><h2>{search ? 'No matching projects.' : 'New work is on the way.'}</h2><p>{search ? 'Try a project name or a technology like React.' : 'Get in touch to talk about what we can build.'}</p><button className="text-link" onClick={() => search ? setQuery('') : navigate('contact')}>{search ? 'Clear search' : "Let's talk ↗"}</button></div>}
-          <div className="work-capabilities"><span>From interface to infrastructure</span><p>React <i>/</i> TypeScript <i>/</i> Next.js <i>/</i> Node.js <i>/</i> Supabase</p><a href="#about" className="text-link">My approach ↗</a></div>
-        </section>
+          </section>
+
+          <section id="selected-work" className="gallery-section" aria-labelledby="work-title">
+            <div className="gallery-toolbar">
+              <div><p className="eyebrow">A selection of my work</p><h2 id="work-title">Projects, from idea to interface.<span>{allProjects.length.toString().padStart(2, '0')}</span></h2></div>
+              <label className="project-search"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="1.4" /><path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.4" /></svg><input aria-label="Search projects" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find a project or technology" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search">×</button>}</label>
+            </div>
+            {availableProjects.length ? <div className="project-gallery">
+              {availableProjects.map((project, index) => <article className={`gallery-card ${index < 2 ? 'gallery-card-featured' : ''}`} key={keyFor(project)}>
+                <button type="button" className="project-card-button" onClick={() => setDialog({ type: 'project', project })} aria-label={`View ${project.title} case study`}>
+                  <span className={`project-visual visual-${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} aria-hidden="true"><ProjectPreview project={project} /><span className="card-open-mark">↗</span></span>
+                  <span className="gallery-card-heading"><span>{project.title}</span><span className="gallery-card-arrow" aria-hidden="true">↗</span></span>
+                  <span className="gallery-card-summary">{summaries[project.title] || project.category || project.description}</span>
+                  <span className="gallery-card-technologies">{tagsFor(project).slice(0, 3).join(' / ')}</span>
+                </button>
+              </article>)}
+            </div> : <div className="empty-work"><h3>{search ? 'No matching projects.' : 'New work is on the way.'}</h3><p>{search ? 'Try a project name or a technology like React.' : 'Get in touch to talk about what we can build.'}</p><button className="text-link" onClick={() => search ? setQuery('') : navigate('contact')}>{search ? 'Clear search' : "Let's talk ↗"}</button></div>}
+            <p className="sr-only" role="status" aria-live="polite">Showing {availableProjects.length} of {allProjects.length} projects.</p>
+          </section>
+          <section className="collaboration-section" aria-labelledby="collaboration-title"><div><p className="eyebrow">Have a project in mind?</p><h2 id="collaboration-title">Let's make something useful.</h2><p>A good idea deserves a thoughtful build.</p></div><a className="solid-button" href="#contact">Start a conversation <span aria-hidden="true">↗</span></a></section>
         </>}
         {view === 'about' && <section className="section-page" aria-labelledby="about-title">
           <div className="page-heading"><p className="eyebrow">About / Kalab Awoke</p><h1 id="about-title">Good work starts with understanding.</h1><p>I build thoughtful digital products, from the interface to the systems behind it.</p></div>
