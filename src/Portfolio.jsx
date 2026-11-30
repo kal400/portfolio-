@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { FiCode, FiLayers, FiMousePointer } from 'react-icons/fi';
-import { fetchPublicContent, supabase } from './backend';
+import { contactSupabase, fetchPublicContent, supabase } from './backend';
 import { CONTENT_KEY, PHOTO_KEY, CV_KEY, defaultPhoto, defaultCv, projects, skillsData } from './data';
 import ProjectPreview from './ProjectPreview';
 import PortraitArt from './PortraitArt';
@@ -111,38 +111,48 @@ function ContactForm() {
   const [fields, setFields] = useState({ name: '', email: '', message: '' });
   const [state, setState] = useState('idle');
   const [feedback, setFeedback] = useState('');
+  const sending = useRef(false);
   async function submit(event) {
     event.preventDefault();
-    if (state === 'sending') return;
-    if (!supabase) {
-      const subject = encodeURIComponent(`Portfolio enquiry from ${fields.name}`);
-      const body = encodeURIComponent(`${fields.message}\n\nFrom: ${fields.name}\nReply to: ${fields.email}`);
-      window.location.href = `mailto:${EMAIL}?subject=${subject}&body=${body}`;
-      setFeedback('Your email draft is ready. Finish sending it in your email app, or email me directly above.');
-      setState('draft');
+    if (sending.current) return;
+    const payload = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()]));
+    if (!payload.name || !payload.email || !payload.message) {
+      setState('error');
+      setFeedback('Please enter your name, email address, and a message.');
       return;
     }
+    if (!contactSupabase) {
+      setFeedback('Message delivery is temporarily unavailable. Please try again later or use the email link.');
+      setState('error');
+      return;
+    }
+    sending.current = true;
     setState('sending');
     setFeedback('');
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
-      const { error } = await supabase.from('messages').insert(fields);
+      const { error } = await contactSupabase.from('messages').insert(payload).abortSignal(controller.signal);
       if (error) throw error;
       setState('sent');
-      setFeedback('Thanks for reaching out. Your message has been sent.');
+      setFeedback('Thanks for reaching out. Your message has been received.');
       setFields({ name: '', email: '', message: '' });
     } catch {
       setState('error');
-      setFeedback('Your message could not be sent. Please email me directly above.');
+      setFeedback('Your message could not be sent. Please try again or use the email link.');
+    } finally {
+      window.clearTimeout(timeout);
+      sending.current = false;
     }
   }
   return (
-    <form className="contact-form" onSubmit={submit}>
+    <form className="contact-form" onSubmit={submit} aria-busy={state === 'sending'}>
       <div className="form-row">
-        <label htmlFor="contact-name">Your name<input id="contact-name" name="name" autoComplete="name" required maxLength={150} value={fields.name} onChange={e => setFields({ ...fields, name: e.target.value })} /></label>
-        <label htmlFor="contact-email">Email address<input id="contact-email" name="email" type="email" autoComplete="email" required maxLength={254} value={fields.email} onChange={e => setFields({ ...fields, email: e.target.value })} /></label>
+        <label htmlFor="contact-name">Your name<input id="contact-name" name="name" autoComplete="name" disabled={state === 'sending'} required maxLength={150} value={fields.name} onChange={e => setFields({ ...fields, name: e.target.value })} /></label>
+        <label htmlFor="contact-email">Email address<input id="contact-email" name="email" type="email" autoComplete="email" disabled={state === 'sending'} required maxLength={254} value={fields.email} onChange={e => setFields({ ...fields, email: e.target.value })} /></label>
       </div>
-      <label htmlFor="contact-message">What do you have in mind?<textarea id="contact-message" name="message" rows={4} required maxLength={5000} value={fields.message} onChange={e => setFields({ ...fields, message: e.target.value })} /></label>
-      <div className="form-footer"><button className="solid-button" disabled={state === 'sending'} type="submit">{state === 'sending' ? 'Sending…' : supabase ? 'Send message ↗' : 'Continue in email ↗'}</button><span className="form-note">A good conversation is a good start.</span></div>
+      <label htmlFor="contact-message">What do you have in mind?<textarea id="contact-message" name="message" rows={4} disabled={state === 'sending'} required maxLength={5000} value={fields.message} onChange={e => setFields({ ...fields, message: e.target.value })} /></label>
+      <div className="form-footer"><button className="solid-button" disabled={state === 'sending'} type="submit">{state === 'sending' ? 'Sending…' : 'Send message ↗'}</button><span className="form-note">A good conversation is a good start.</span></div>
       <p className={`form-feedback ${state === 'error' ? 'is-error' : ''}`} role={state === 'error' ? 'alert' : 'status'}>{feedback}</p>
     </form>
   );
@@ -222,7 +232,7 @@ export default function Portfolio() {
       <a href="#main-content" className="skip-link">Skip to content</a>
       <motion.header className={`site-header ${headerScrolled ? 'is-scrolled' : ''}`} initial={reducedMotion ? false : { opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.55, ease: easeOut }}>
         <a href="#work" className="site-wordmark" aria-label="Kalab Awoke home">Kalab Awoke <span>/ Developer</span></a>
-        <nav aria-label="Main navigation">{[['work', 'Work'], ['about', 'About'], ['contact', 'Contact']].map(([id, label]) => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}{view === id && <motion.span className="nav-active-line" layoutId="active-page-underline" transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 32 }} />}</a>)}<a className="header-email" href={`mailto:${EMAIL}`} aria-label="Email Kalab">Let's talk <span aria-hidden="true">↗</span></a></nav>
+        <nav aria-label="Main navigation">{[['work', 'Work'], ['about', 'About'], ['contact', 'Contact']].map(([id, label]) => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}{view === id && <motion.span className="nav-active-line" layoutId="active-page-underline" transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 32 }} />}</a>)}<a className="header-email" href="#contact" aria-label="Contact Kalab">Let's talk <span aria-hidden="true">↗</span></a></nav>
       </motion.header>
 
       <AnimatePresence mode="wait">
@@ -232,7 +242,7 @@ export default function Portfolio() {
           <section className="home-hero" aria-labelledby="intro-title">
             <div className="hero-copy">
               <motion.p className="eyebrow" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.1, duration: reducedMotion ? 0 : 0.5 }}>Kalab Awoke / Full-stack developer</motion.p>
-              <h1 id="intro-title" aria-label="Full-stack development, with an eye for design."><span className="hero-title-line"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.12, ease: easeOut }}>Full-stack development,</motion.span></span>{' '}<span className="hero-title-line hero-title-muted"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.24, ease: easeOut }}>with an eye<span className="hero-title-break">for design.</span></motion.span></span></h1>
+              <h1 id="intro-title" aria-label="Full-stack development, with an eye for design."><span className="hero-title-line"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.12, ease: easeOut }}>Full-stack development,</motion.span></span>{' '}<span className="hero-title-line hero-title-muted"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.24, ease: easeOut }}>with an eye <span className="hero-title-break">for design.</span></motion.span></span></h1>
               <motion.p className="hero-description" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.38, duration: reducedMotion ? 0 : 0.6, ease: easeOut }}>I build websites and applications with clear interfaces and reliable foundations.</motion.p>
               <motion.div className="hero-actions" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.48, duration: reducedMotion ? 0 : 0.55, ease: easeOut }}><a className="solid-button" href="#selected-work">Explore my work <span aria-hidden="true">↓</span></a><a className="outline-button" href="#about">A little about me <span aria-hidden="true">↗</span></a></motion.div>
             </div>

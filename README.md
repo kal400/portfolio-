@@ -18,7 +18,9 @@ Motion includes a staged introduction, project reveals on scroll, card hover and
 
 The existing project data, Supabase content loading, custom project images, profile photo, and CV settings are retained. Built-in previews for all five sample projects are illustrative interfaces; a custom image set in the CMS replaces a built-in preview. Add the actual live and source URLs to the project records before publishing; the supplied sample records currently link to the GitHub profile.
 
-With Supabase configured, the contact form saves messages through the existing backend. Without it, the form prepares an email draft for the visitor to send; it does not report an unsent draft as a delivered message.
+The contact form sends directly to the existing portfolio Supabase `messages` table and confirms receipt only after a successful insert. It never launches an email draft. If sending fails or times out, the entered message stays in the form for retrying. The separate email link still opens the visitor's mail app intentionally. The header's “Let's talk” action opens the contact page.
+
+`src/supabase-public-config.json` contains only the portfolio project URL and its public publishable browser key. It lets contact submissions work when the content/CMS environment variables are absent; existing content loading is unaffected. This is not a secret or service-role key. Database access is restricted by `supabase/migrations/20261130_secure_contact_delivery.sql`: visitors may submit validated messages but cannot read them, change read status, or edit portfolio content. Message management requires the owner's Supabase Auth account. Messages can be viewed in Supabase Studio → Table Editor → messages; email notifications are not configured.
 
 ## Run locally
 
