@@ -41,12 +41,14 @@ html { scroll-behavior: smooth; }
 .site-header nav { display: flex; align-items: center; gap: 30px; font-size: 14px; }
 .site-header nav > a { color: #6b716f; padding: 10px 0; position: relative; }
 .site-header nav > a:hover, .site-header nav > a[aria-current="page"] { color: var(--ink); }
-.site-header nav > a[aria-current="page"]::after { content: ''; position: absolute; height: 2px; left: 0; right: 0; bottom: 3px; background: var(--accent); }
+.nav-active-line { position: absolute; height: 2px; left: 0; right: 0; bottom: 3px; background: var(--accent); transform-origin: left center; }
 .site-header nav > .header-email { color: var(--accent); margin-left: 10px; }
 .home-hero { padding: 28px 0 26px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: center; gap: 60px; }
 .eyebrow { color: #79817f; text-transform: uppercase; letter-spacing: 1.3px; font-size: 10px; line-height: 1.5; font-weight: 500; margin-bottom: 12px; }
 .hero-copy h1 { font-size: clamp(35px, 3.35vw, 48px); line-height: 1.12; letter-spacing: -1.8px; font-weight: 600; }
-.hero-copy h1 > span { color: #687774; }
+.hero-title-line { display: block; overflow: hidden; padding-bottom: .14em; margin-bottom: -.14em; }
+.hero-title-line > span { display: block; }
+.hero-copy .hero-title-muted { color: #687774; }
 .hero-description { color: #707a77; line-height: 1.65; font-size: 15px; max-width: 70ch; margin-top: 14px; }
 .hero-actions { display: flex; align-items: center; gap: 27px; margin-top: 18px; font-size: 13px; }
 .hero-actions .solid-button { display: inline-flex; align-items: center; gap: 24px; font-size: 13px; padding: 12px 18px; }
@@ -69,7 +71,7 @@ html { scroll-behavior: smooth; }
 .project-search input::-webkit-search-cancel-button { display: none; }
 .project-search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .project-search button { font-size: 22px; color: #83918a; padding: 0; line-height: 1; }
-.project-gallery { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 28px; row-gap: 34px; }
+.project-gallery { display: grid; position: relative; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 28px; row-gap: 34px; }
 .gallery-card { min-width: 0; grid-column: span 2; }
 .gallery-card-featured { grid-column: span 3; }
 .project-card-button { display: block; padding: 0; text-align: left; width: 100%; border-radius: 4px; }
@@ -79,8 +81,8 @@ html { scroll-behavior: smooth; }
 .visual-field-notes { background: #ecebe4; }
 .visual-ops-board { background: #e3e8eb; }
 .visual-market-home { background: #eae5e0; }
-.project-visual > div { width: 100%; flex-shrink: 0; border: 1px solid #d6dbd0; box-shadow: 0 5px 16px #263a2b0a; transition: transform .25s; }
-.project-card-button:hover .project-visual > div { transform: scale(1.018); }
+.project-visual > div { width: 100%; flex-shrink: 0; border: 1px solid #d6dbd0; box-shadow: 0 5px 16px #263a2b0a; transition: transform .65s cubic-bezier(.22,1,.36,1); }
+.project-card-button:hover .project-visual > div, .project-card-button:focus-visible .project-visual > div { transform: scale(1.035); }
 .card-open-mark { display: grid; place-items: center; width: 32px; height: 32px; position: absolute; right: 13px; top: 13px; color: var(--accent); background: #fffefa; border: 1px solid #e1e5dd; border-radius: 50%; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; font-size: 17px; }
 .project-card-button:hover .card-open-mark, .project-card-button:focus-visible .card-open-mark { opacity: 1; transform: none; }
 .gallery-card-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-top: 14px; color: #28332e; font-size: 21px; font-weight: 600; letter-spacing: -.6px; line-height: 1.35; }
@@ -254,6 +256,31 @@ html { scroll-behavior: smooth; }
 .form-feedback.is-error { color: #9c3f31; }
 
 
+
+/* Motion supports navigation and exploration without changing the layout. */
+.reading-progress { position: fixed; z-index: 100; height: 2px; top: 0; left: 0; right: 0; background: var(--accent); transform-origin: left center; pointer-events: none; }
+html[data-motion="reduced"] { scroll-behavior: auto; }
+.solid-button { transition: background-color .2s, box-shadow .2s, transform .2s; }
+.solid-button:hover { box-shadow: 0 4px 12px #213f4f17; transform: translateY(-2px); }
+.solid-button:active { transform: translateY(0) scale(.985); }
+.solid-button > span, .text-link > span { display: inline-block; transition: transform .3s cubic-bezier(.22,1,.36,1); }
+.solid-button:hover > span, .text-link:hover > span { transform: translate(3px,-2px); }
+.hero-actions .solid-button:hover > span { transform: translateY(3px); }
+.project-search { transition: border-color .2s, background-color .2s; }
+.project-search:focus-within { border-color: var(--accent); background: #fff; }
+.contact-form input, .contact-form textarea { transition: border-color .2s, background-color .2s; }
+.contact-form input:focus, .contact-form textarea:focus { border-color: var(--accent); background: #fff; }
+.motion-toggle { display: inline-flex; align-items: center; gap: 6px; color: #7a8982; padding: 0; font-size: inherit; line-height: 1.4; }
+.motion-toggle > span { font-size: 15px; color: var(--accent); }
+.motion-toggle:hover { color: var(--accent); }
+.motion-toggle:disabled { opacity: .7; cursor: default; }
+.editorial-dialog::backdrop { animation: backdrop-enter .3s ease both; }
+.editorial-dialog[data-closing="true"]::backdrop { animation: backdrop-leave .18s ease both; }
+@keyframes backdrop-enter { from { background: #24291c00; backdrop-filter: blur(0); } to { background: #24291c50; backdrop-filter: blur(3px); } }
+@keyframes backdrop-leave { from { background: #24291c50; backdrop-filter: blur(3px); } to { background: #24291c00; backdrop-filter: blur(0); } }
+.portfolio-shell[data-motion="reduced"] *, .portfolio-shell[data-motion="reduced"] *::before, .portfolio-shell[data-motion="reduced"] *::after { animation: none !important; transition: none !important; }
+.portfolio-shell[data-motion="reduced"] .project-card-button:hover .project-visual > div, .portfolio-shell[data-motion="reduced"] .project-card-button:focus-visible .project-visual > div, .portfolio-shell[data-motion="reduced"] .solid-button:hover, .portfolio-shell[data-motion="reduced"] .solid-button:active, .portfolio-shell[data-motion="reduced"] .solid-button:hover > span, .portfolio-shell[data-motion="reduced"] .text-link:hover > span { transform: none !important; }
+.editorial-dialog[data-motion="reduced"]::backdrop { animation: none !important; }
 
 @keyframes appear { from { opacity: .45; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 @media (min-width: 1700px) {

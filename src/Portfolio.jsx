@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { fetchPublicContent, supabase } from './backend';
 import { CONTENT_KEY, PHOTO_KEY, CV_KEY, defaultPhoto, defaultCv, projects, skillsData } from './data';
 import ProjectPreview from './ProjectPreview';
@@ -14,6 +15,36 @@ const summaries = {
 };
 
 const currentView = () => ['about', 'contact'].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'work';
+const easeOut = [0.22, 1, 0.36, 1];
+const reveal = (reduced, delay = 0) => ({
+  initial: reduced ? false : { opacity: 0, y: 22 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.15 },
+  transition: { duration: reduced ? 0 : 0.65, delay: reduced ? 0 : delay, ease: easeOut },
+});
+
+function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.2 });
+  return <motion.div className="reading-progress" style={{ scaleX: progress }} aria-hidden="true" />;
+}
+
+const ProjectCard = React.forwardRef(function ProjectCard({ project, index, onOpen, reduced }, ref) {
+  const present = useIsPresent();
+  return <motion.article ref={ref} layout={reduced ? false : 'position'} className={`gallery-card ${index < 2 ? 'gallery-card-featured' : ''}`} aria-hidden={!present || undefined}
+    initial={reduced ? false : { opacity: 0, y: 35 }}
+    animate={reduced ? { opacity: 1, y: 0 } : undefined}
+    whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.12 }}
+    exit={reduced ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.98, pointerEvents: 'none' }}
+    transition={reduced ? { duration: 0 } : { layout: { type: 'spring', stiffness: 330, damping: 34 }, opacity: { duration: 0.3 }, y: { duration: 0.55, delay: Math.min(index, 3) * 0.075, ease: easeOut }, scale: { duration: 0.2 } }}>
+    <motion.button type="button" className="project-card-button" onClick={() => onOpen(project)} aria-label={`View ${project.title} case study`} tabIndex={present ? undefined : -1} whileHover={reduced ? undefined : { y: -7 }} whileFocus={reduced ? undefined : { y: -3 }} whileTap={reduced ? undefined : { scale: 0.99 }} transition={{ duration: reduced ? 0 : 0.25, ease: easeOut }}>
+      <span className={`project-visual visual-${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} aria-hidden="true"><ProjectPreview project={project} /><span className="card-open-mark">↗</span></span>
+      <span className="gallery-card-heading"><span>{project.title}</span><span className="gallery-card-arrow" aria-hidden="true">↗</span></span>
+      <span className="gallery-card-summary">{summaries[project.title] || project.category || project.description}</span>
+      <span className="gallery-card-technologies">{tagsFor(project).slice(0, 3).join(' / ')}</span>
+    </motion.button>
+  </motion.article>;
+});
 
 function readLocal(key, fallback, json = true) {
   try {
@@ -30,25 +61,38 @@ function ExternalLink({ href, children, className = '' }) {
   return <a className={`text-link ${className}`} href={href} target="_blank" rel="noreferrer">{children}<span aria-hidden="true">↗</span></a>;
 }
 
-function Dialog({ title, onClose, children, wide = false }) {
+function Dialog({ title, onClose, children, wide = false, reduced = false }) {
   const ref = useRef(null);
+  const [closing, setClosing] = useState(false);
+  function requestClose() {
+    if (reduced) onClose();
+    else setClosing(true);
+  }
   useEffect(() => {
     const dialog = ref.current;
     const previousOverflow = document.body.style.overflow;
+    const returnFocus = document.activeElement;
     dialog.showModal();
     document.body.style.overflow = 'hidden';
     return () => {
       dialog.close();
       document.body.style.overflow = previousOverflow;
+      if (returnFocus?.isConnected) returnFocus.focus?.({ preventScroll: true });
     };
   }, []);
   return (
-    <dialog ref={ref} className={`editorial-dialog ${wide ? 'dialog-wide' : ''}`} aria-labelledby="dialog-title" onClose={event => { if (!event.currentTarget.open) onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <motion.dialog ref={ref} className={`editorial-dialog ${wide ? 'dialog-wide' : ''}`} data-closing={closing} data-motion={reduced ? 'reduced' : 'full'} aria-labelledby="dialog-title"
+      initial={reduced ? false : { opacity: 0, y: 24, scale: 0.975 }}
+      animate={closing ? { opacity: 0, y: 16, scale: 0.985 } : { opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: reduced ? 0 : closing ? 0.18 : 0.38, ease: easeOut }}
+      onAnimationComplete={() => { if (closing) onClose(); }}
+      onCancel={event => { event.preventDefault(); requestClose(); }}
+      onClose={event => { if (!event.currentTarget.open) onClose(); }} onClick={event => { if (event.target === event.currentTarget) requestClose(); }}>
       <div className="dialog-inner">
-        <div className="dialog-heading"><h2 id="dialog-title">{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close dialog" autoFocus>×</button></div>
+        <div className="dialog-heading"><h2 id="dialog-title">{title}</h2><button className="icon-button" onClick={requestClose} aria-label="Close dialog" disabled={closing} autoFocus>×</button></div>
         {children}
       </div>
-    </dialog>
+    </motion.dialog>
   );
 }
 
@@ -101,6 +145,12 @@ export default function Portfolio() {
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState(null);
   const [portraitFailed, setPortraitFailed] = useState(false);
+  const systemReduced = useReducedMotion();
+  const [motionPaused, setMotionPaused] = useState(() => readLocal('kalab-motion-paused', false));
+  const reducedMotion = Boolean(systemReduced || motionPaused);
+
+  useEffect(() => { writeLocal('kalab-motion-paused', motionPaused); }, [motionPaused]);
+  useEffect(() => { document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'full'; }, [reducedMotion]);
 
   const allProjects = (Array.isArray(content?.projects) && content.projects.length ? content.projects : [projects[1], projects[0], ...projects.slice(2)])
     .filter(p => p && typeof p.title === 'string' && p.published !== false);
@@ -152,47 +202,44 @@ export default function Portfolio() {
   const projectDialog = dialog?.type === 'project' ? dialog.project : null;
 
   return (
-    <div className="portfolio-shell">
+    <MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'} transition={{ duration: reducedMotion ? 0 : 0.4, ease: easeOut }}>
+    <div className="portfolio-shell" data-motion={reducedMotion ? 'reduced' : 'full'}>
+      {!reducedMotion && <ScrollProgress />}
       <a href="#main-content" className="skip-link">Skip to content</a>
-      <header className="site-header">
+      <motion.header className="site-header" initial={reducedMotion ? false : { opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.55, ease: easeOut }}>
         <a href="#work" className="site-wordmark" aria-label="Kalab Awoke home">Kalab Awoke <span>/ Developer</span></a>
-        <nav aria-label="Main navigation">{[['work', 'Work'], ['about', 'About'], ['contact', 'Contact']].map(([id, label]) => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}</a>)}<a className="header-email" href={`mailto:${EMAIL}`} aria-label="Email Kalab">Let's talk <span aria-hidden="true">↗</span></a></nav>
-      </header>
+        <nav aria-label="Main navigation">{[['work', 'Work'], ['about', 'About'], ['contact', 'Contact']].map(([id, label]) => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}{view === id && <motion.span className="nav-active-line" layoutId="active-page-underline" transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 32 }} />}</a>)}<a className="header-email" href={`mailto:${EMAIL}`} aria-label="Email Kalab">Let's talk <span aria-hidden="true">↗</span></a></nav>
+      </motion.header>
 
-      <main id="main-content" className="app-main">
+      <AnimatePresence mode="wait">
+      <motion.main key={view} id="main-content" className="app-main" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reducedMotion ? 0 : -8 }} transition={{ duration: reducedMotion ? 0 : 0.22, ease: easeOut }}>
 
         {view === 'work' && <>
           <section className="home-hero" aria-labelledby="intro-title">
             <div className="hero-copy">
-              <p className="eyebrow">Kalab Awoke / Full-stack developer</p>
-              <h1 id="intro-title">Full-stack development,<br /><span>with an eye for design.</span></h1>
-              <p className="hero-description">I build websites and applications with clear interfaces and reliable foundations.</p>
-              <div className="hero-actions"><a className="solid-button" href="#selected-work">Explore my work <span aria-hidden="true">↓</span></a><a className="text-link" href="#about">A little about me <span aria-hidden="true">↗</span></a></div>
+              <motion.p className="eyebrow" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.1, duration: reducedMotion ? 0 : 0.5 }}>Kalab Awoke / Full-stack developer</motion.p>
+              <h1 id="intro-title" aria-label="Full-stack development, with an eye for design."><span className="hero-title-line"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.12, ease: easeOut }}>Full-stack development,</motion.span></span>{' '}<span className="hero-title-line hero-title-muted"><motion.span initial={reducedMotion ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.85, delay: reducedMotion ? 0 : 0.24, ease: easeOut }}>with an eye for design.</motion.span></span></h1>
+              <motion.p className="hero-description" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.38, duration: reducedMotion ? 0 : 0.6, ease: easeOut }}>I build websites and applications with clear interfaces and reliable foundations.</motion.p>
+              <motion.div className="hero-actions" initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 0.48, duration: reducedMotion ? 0 : 0.55, ease: easeOut }}><a className="solid-button" href="#selected-work">Explore my work <span aria-hidden="true">↓</span></a><a className="text-link" href="#about">A little about me <span aria-hidden="true">↗</span></a></motion.div>
             </div>
-            <div className="hero-profile">
+            <motion.div className="hero-profile" initial={reducedMotion ? false : { opacity: 0, x: 24, y: 10 }} animate={{ opacity: 1, x: 0, y: 0 }} transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 95, damping: 22, delay: 0.2 }}>
               <div className={`portrait-frame ${photo === defaultPhoto && !portraitFailed ? 'portrait-original' : ''}`}><img src={portraitFailed ? '/avatar-placeholder.svg' : photo} onError={() => { if (!portraitFailed) setPortraitFailed(true); }} alt="Kalab Awoke" width="160" height="176" /></div>
               <p>Addis Ababa, Ethiopia <span>Frontend craft. Full-stack thinking.</span></p>
-            </div>
+            </motion.div>
           </section>
 
           <section id="selected-work" className="gallery-section" aria-labelledby="work-title">
-            <div className="gallery-toolbar">
+            <motion.div className="gallery-toolbar" {...reveal(reducedMotion, 0.08)}>
               <div><p className="eyebrow">A selection of my work</p><h2 id="work-title">Projects, from idea to interface.<span>{allProjects.length.toString().padStart(2, '0')}</span></h2></div>
               <label className="project-search"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="1.4" /><path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.4" /></svg><input aria-label="Search projects" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find a project or technology" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search">×</button>}</label>
-            </div>
-            {availableProjects.length ? <div className="project-gallery">
-              {availableProjects.map((project, index) => <article className={`gallery-card ${index < 2 ? 'gallery-card-featured' : ''}`} key={keyFor(project)}>
-                <button type="button" className="project-card-button" onClick={() => setDialog({ type: 'project', project })} aria-label={`View ${project.title} case study`}>
-                  <span className={`project-visual visual-${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} aria-hidden="true"><ProjectPreview project={project} /><span className="card-open-mark">↗</span></span>
-                  <span className="gallery-card-heading"><span>{project.title}</span><span className="gallery-card-arrow" aria-hidden="true">↗</span></span>
-                  <span className="gallery-card-summary">{summaries[project.title] || project.category || project.description}</span>
-                  <span className="gallery-card-technologies">{tagsFor(project).slice(0, 3).join(' / ')}</span>
-                </button>
-              </article>)}
-            </div> : <div className="empty-work"><h3>{search ? 'No matching projects.' : 'New work is on the way.'}</h3><p>{search ? 'Try a project name or a technology like React.' : 'Get in touch to talk about what we can build.'}</p><button className="text-link" onClick={() => search ? setQuery('') : navigate('contact')}>{search ? 'Clear search' : "Let's talk ↗"}</button></div>}
+            </motion.div>
+            <motion.div layout={!reducedMotion} className="project-gallery" transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 330, damping: 34 }}>
+              <AnimatePresence mode="popLayout">{availableProjects.map((project, index) => <ProjectCard key={keyFor(project)} project={project} index={index} reduced={reducedMotion} onOpen={project => setDialog({ type: 'project', project })} />)}</AnimatePresence>
+            </motion.div>
+            {!availableProjects.length && <motion.div className="empty-work" {...reveal(reducedMotion)}><h3>{search ? 'No matching projects.' : 'New work is on the way.'}</h3><p>{search ? 'Try a project name or a technology like React.' : 'Get in touch to talk about what we can build.'}</p><button className="text-link" onClick={() => search ? setQuery('') : navigate('contact')}>{search ? 'Clear search' : "Let's talk ↗"}</button></motion.div>}
             <p className="sr-only" role="status" aria-live="polite">Showing {availableProjects.length} of {allProjects.length} projects.</p>
           </section>
-          <section className="collaboration-section" aria-labelledby="collaboration-title"><div><p className="eyebrow">Have a project in mind?</p><h2 id="collaboration-title">Let's make something useful.</h2><p>A good idea deserves a thoughtful build.</p></div><a className="solid-button" href="#contact">Start a conversation <span aria-hidden="true">↗</span></a></section>
+          <motion.section className="collaboration-section" aria-labelledby="collaboration-title" {...reveal(reducedMotion)}><div><p className="eyebrow">Have a project in mind?</p><h2 id="collaboration-title">Let's make something useful.</h2><p>A good idea deserves a thoughtful build.</p></div><a className="solid-button" href="#contact">Start a conversation <span aria-hidden="true">↗</span></a></motion.section>
         </>}
         {view === 'about' && <section className="section-page" aria-labelledby="about-title">
           <div className="page-heading"><p className="eyebrow">About / Kalab Awoke</p><h1 id="about-title">Good work starts with understanding.</h1><p>I build thoughtful digital products, from the interface to the systems behind it.</p></div>
@@ -200,11 +247,12 @@ export default function Portfolio() {
           <div className="process-section"><h2>How I work</h2><div className="process-list"><div><span>01</span><strong>Understand</strong><p>Start with the people, constraints, and outcome behind the brief.</p></div><div><span>02</span><strong>Shape</strong><p>Turn an open question into a clear product direction.</p></div><div><span>03</span><strong>Build & refine</strong><p>Carry the idea through responsive interfaces, data, and the final details.</p></div></div></div>
         </section>}
         {view === 'contact' && <section className="section-page" aria-labelledby="contact-title"><div className="page-heading"><p className="eyebrow">Contact / Let's talk</p><h1 id="contact-title">What are you working on?</h1><p>A project, a question, or an opportunity — I'd like to hear about it.</p></div><div className="contact-page-grid"><div className="contact-page-copy"><h2>Start with a conversation.</h2><p>Tell me a little about your project, what you need, and where you'd like to take it.</p><a className="text-link contact-address" href={`mailto:${EMAIL}`}>{EMAIL} ↗</a><p className="contact-location">Addis Ababa, Ethiopia · UTC+3</p><ExternalLink href="https://github.com/kal400">Find me on GitHub</ExternalLink></div><ContactForm /></div></section>}
-      </main>
+      </motion.main>
+      </AnimatePresence>
 
-      <footer className="site-footer"><div><span>© {new Date().getFullYear()} Kalab Awoke</span><a className="text-link" href="#contact">Get in touch <span aria-hidden="true">↗</span></a></div><div className="footer-socials"><ExternalLink href="https://github.com/kal400">GitHub</ExternalLink><a className="text-link" href={`mailto:${EMAIL}`}>Email ↗</a></div></footer>
+      <footer className="site-footer"><div><span>© {new Date().getFullYear()} Kalab Awoke</span><a className="text-link" href="#contact">Get in touch <span aria-hidden="true">↗</span></a></div><div className="footer-socials"><button className="motion-toggle" type="button" aria-label="Reduce animations" aria-pressed={reducedMotion} disabled={Boolean(systemReduced)} onClick={() => setMotionPaused(paused => !paused)}><span aria-hidden="true">≋</span>{reducedMotion ? 'Motion reduced' : 'Motion on'}</button><ExternalLink href="https://github.com/kal400">GitHub</ExternalLink><a className="text-link" href={`mailto:${EMAIL}`}>Email ↗</a></div></footer>
 
-      {projectDialog && <Dialog title={projectDialog.title} onClose={closeDialog} wide>
+      {projectDialog && <Dialog title={projectDialog.title} onClose={closeDialog} wide reduced={reducedMotion}>
         <p className="dialog-kicker">{projectDialog.category} {projectDialog.year ? ` / ${projectDialog.year}` : ''}</p>
         <div className="case-study-preview"><ProjectPreview project={projectDialog} /></div>
         <p className="dialog-lead">{projectDialog.description}</p>
@@ -213,5 +261,6 @@ export default function Portfolio() {
         <div className="dialog-actions">{(projectDialog.liveUrl || projectDialog.live_url) && <ExternalLink href={projectDialog.liveUrl || projectDialog.live_url}>Visit project</ExternalLink>}{(projectDialog.githubUrl || projectDialog.repo_url) && <ExternalLink href={projectDialog.githubUrl || projectDialog.repo_url}>View source</ExternalLink>}</div>
       </Dialog>}
     </div>
+    </MotionConfig>
   );
 }

@@ -8,6 +8,8 @@ The public site uses a desktop project gallery: two large featured cards followe
 
 Work, About, and Contact have dedicated views at `#work`, `#about`, and `#contact`, including browser history and direct links. Project details open in a native dialog with keyboard focus handling and Escape to close. The layout adapts to phones and respects reduced-motion preferences. The public site's styles live in `src/editorial.css`; the admin continues to use `src/styles.css`.
 
+Motion includes a staged introduction, project reveals on scroll, card hover and press feedback, animated search-result rearrangement, page transitions, and dialog entrance/exit animations. A slim scroll-progress line tracks the page. The footer's motion control remembers the visitor's preference; operating-system reduced-motion settings also take priority.
+
 The existing project data, Supabase content loading, custom project images, profile photo, and CV settings are retained. Built-in previews for all five sample projects are illustrative interfaces; a custom image set in the CMS replaces a built-in preview. Add the actual live and source URLs to the project records before publishing; the supplied sample records currently link to the GitHub profile.
 
 With Supabase configured, the contact form saves messages through the existing backend. Without it, the form prepares an email draft for the visitor to send; it does not report an unsent draft as a delivered message.
