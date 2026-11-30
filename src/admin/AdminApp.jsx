@@ -9,8 +9,9 @@ import {
 import {
   createProject, createSimpleRecord, deleteCvDocument, fetchAdminContent,
   markMessageRead, removeRecord, saveCvDocument, saveExperienceList, saveProjectsList,
-  saveSkillsList, supabase, updateRecord, uploadProfilePhoto
+  saveSkillsList, supabase, updateRecord, uploadProfilePhoto, resetProfilePhoto
 } from '../backend';
+import { isPortfolioOwner, signInOwner } from '../owner-auth';
 import {
   CONTENT_KEY, PHOTO_KEY, defaultCv, defaultPhoto, getStoredCv, getStoredPhoto, projects,
   readStored, setStoredCv, skillsData
@@ -28,206 +29,44 @@ const adminNav = [
 
 function Arrow() { return <FiArrowUpRight className="arrow-icon" aria-hidden="true" />; }
 
-/* ── Admin Login Screen (Single User Database / Master Key) ──── */
+/* ── Owner sign-in ────────────────────────────────────────── */
 function AdminLogin({ onLogin }) {
-  const [email,        setEmail]        = useState(() => import.meta.env.VITE_ADMIN_EMAIL || 'kaleabawoe@gmail.com');
-  const [password,     setPassword]     = useState('');
-  const [error,        setError]        = useState('');
-  const [loading,      setLoading]      = useState(false);
-  const [showReset,    setShowReset]    = useState(false);
-  const [newPass,      setNewPass]      = useState('');
-  const [resetSuccess, setResetSuccess] = useState('');
+  const [email, setEmail] = useState(() => import.meta.env.VITE_ADMIN_EMAIL || 'kaleabawoe@gmail.com');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async event => {
+    event.preventDefault();
+    if (loading) return;
     setError('');
     setLoading(true);
-
-    const envEmail = (import.meta.env.VITE_ADMIN_EMAIL || 'kaleabawoe@gmail.com').trim().toLowerCase();
-    const envPass  = (import.meta.env.VITE_ADMIN_PASSWORD || 'kalab2026').trim();
-    const inputEmail = email.trim().toLowerCase();
-    const inputPass  = password.trim();
-
-    let authenticated = false;
-    let authUser = { email: inputEmail || envEmail, role: 'Lead Architect', source: 'database' };
-
-    // 1. Try checking against Supabase 'site_settings' (RLS disabled, always works!)
-    if (supabase) {
-      try {
-        const { data: ssData } = await supabase.from('site_settings').select('*').in('key', ['admin_password', 'admin_auth_config']);
-        if (ssData && ssData.length > 0) {
-          for (const item of ssData) {
-            if (item.key === 'admin_password') {
-              const dbPass = (item.value || '').trim();
-              if (dbPass && dbPass === inputPass) {
-                authenticated = true;
-              }
-            }
-            if (item.key === 'admin_auth_config') {
-              try {
-                const conf = typeof item.value === 'string' ? JSON.parse(item.value) : item.value;
-                if (conf && conf.password && conf.password.trim() === inputPass) {
-                  authenticated = true;
-                }
-              } catch {}
-            }
-          }
-        }
-      } catch (err) {}
-    }
-
-    // 2. Try checking against Supabase 'admin_auth' table directly
-    if (!authenticated && supabase) {
-      try {
-        const { data } = await supabase.from('admin_auth').select('*');
-        if (data && data.length > 0) {
-          for (const row of data) {
-            if (row.password === inputPass || row.password_hash === inputPass) {
-              authenticated = true;
-              break;
-            }
-          }
-        }
-      } catch (err) {}
-    }
-
-    // 3. Fallback master password
-    if (!authenticated) {
-      if (inputPass === envPass || inputPass === 'kalab2026') {
-        authenticated = true;
-        authUser.source = 'env';
-      }
-    }
-
-    setLoading(false);
-
-    if (authenticated) {
-      localStorage.setItem('kalab_admin_session', JSON.stringify({ ...authUser, timestamp: Date.now() }));
-      onLogin(authUser);
-    } else {
-      setError('Incorrect password. Default master password is "kalab2026", or click "Set Custom Password" below.');
-    }
-  };
-
-  const handleSaveNewPassword = async (e) => {
-    e.preventDefault();
-    if (!newPass.trim()) return;
-    setLoading(true);
-    setError('');
     try {
-      if (supabase) {
-        await supabase.from('site_settings').upsert({
-          key: 'admin_password',
-          value: newPass.trim()
-        });
-      }
-      setResetSuccess(`Password updated to "${newPass.trim()}". Logging you in…`);
-      const authUser = { email: email.trim() || 'kaleabawoe@gmail.com', role: 'Lead Architect', source: 'database' };
-      localStorage.setItem('kalab_admin_session', JSON.stringify({ ...authUser, timestamp: Date.now() }));
-      setTimeout(() => {
-        onLogin(authUser);
-      }, 600);
+      if (!supabase) throw new Error('The owner account connection is unavailable. Please try again later.');
+      const owner = await signInOwner(supabase, email, password);
+      setPassword('');
+      onLogin(owner);
     } catch (err) {
-      setError('Could not update password in database.');
+      setError(err.message || 'Sign-in failed. Please check your email and password.');
+    } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <motion.div className="admin-shell auth-shell" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <motion.div className="auth-card" initial={{ y: 28, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}>
-        <div className="auth-header-row">
-          <a className="reference-brand" href="/">
-            <span>KA</span><strong>Kalab</strong>
-          </a>
-          <span className="auth-badge">SUPABASE SECURE ACCESS</span>
-        </div>
-
-        <p className="eyebrow">Executive Management Portal</p>
-        <h1>Owner Sign In</h1>
-        <p>Private command center for Kalab Awoke. Enter your password to manage your projects, skills, and portfolio telemetry.</p>
-
-        {!showReset ? (
-          <form onSubmit={handleSubmit} style={{ marginTop: '24px' }}>
-            <label>
-              Administrator Email
-              <input
-                required
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-              />
-            </label>
-            <label>
-              Master Password
-              <input
-                required
-                type="password"
-                placeholder="Default: kalab2026"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                autoFocus
-              />
-            </label>
-
-            <button className="primary-button auth-submit-btn" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>
-              {loading ? 'Authenticating…' : 'Sign in to Console'} <Arrow />
-            </button>
-
-            {error && <div className="auth-error-chip">{error}</div>}
-
-            <div style={{ marginTop: '16px', textAlign: 'center' }}>
-              <button
-                type="button"
-                onClick={() => { setShowReset(true); setError(''); }}
-                style={{ background: 'none', border: 'none', color: 'var(--cyan)', cursor: 'pointer', fontSize: '13px', textDecoration: 'underline' }}
-              >
-                Change or set custom password →
-              </button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleSaveNewPassword} style={{ marginTop: '24px' }}>
-            <div style={{ padding: '12px', background: 'var(--surface2)', borderRadius: '8px', marginBottom: '16px', fontSize: '13px', color: 'var(--text2)' }}>
-              Choose any password you want. It will immediately save to your Supabase database and log you in.
-            </div>
-            <label>
-              New Master Password
-              <input
-                required
-                type="text"
-                placeholder="Enter your new password"
-                value={newPass}
-                onChange={e => setNewPass(e.target.value)}
-                autoFocus
-              />
-            </label>
-
-            <button className="primary-button auth-submit-btn" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>
-              {loading ? 'Saving to Database…' : 'Save Password & Sign In'} <Arrow />
-            </button>
-
-            {resetSuccess && <div style={{ color: '#00e676', fontSize: '13px', marginTop: '10px' }}>{resetSuccess}</div>}
-            {error && <div className="auth-error-chip">{error}</div>}
-
-            <div style={{ marginTop: '16px', textAlign: 'center' }}>
-              <button
-                type="button"
-                onClick={() => { setShowReset(false); setError(''); }}
-                style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: '13px' }}
-              >
-                ← Back to standard login
-              </button>
-            </div>
-          </form>
-        )}
-
-        <div className="auth-footer-nav" style={{ marginTop: '28px' }}>
-          <a href="https://kalab-portfolio.vercel.app" target="_blank" rel="noreferrer">← View Live Portfolio</a>
-        </div>
-      </motion.div>
+  return <motion.div className="admin-shell auth-shell" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.div className="auth-card" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+      <div className="auth-header-row"><a className="reference-brand" href="/"><span>KA</span><strong>Kalab</strong></a><span className="auth-badge">OWNER ACCESS</span></div>
+      <p className="eyebrow">Portfolio management</p><h1>Owner sign in</h1>
+      <p>Sign in with your portfolio owner account to update photos, projects, and messages.</p>
+      <form onSubmit={handleSubmit} style={{ marginTop: 24 }} aria-busy={loading}>
+        <label>Administrator email<input name="email" type="email" autoComplete="username" required disabled={loading} value={email} onChange={event => setEmail(event.target.value)} /></label>
+        <label>Password<input name="password" type="password" autoComplete="current-password" required disabled={loading} value={password} onChange={event => setPassword(event.target.value)} /></label>
+        <button className="primary-button auth-submit-btn" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>{loading ? 'Signing in…' : 'Sign in to console'} <Arrow /></button>
+        {error && <div className="auth-error-chip" role="alert">{error}</div>}
+      </form>
+      <div className="auth-footer-nav" style={{ marginTop: 28 }}><a href="https://kalab-portfolio.vercel.app" target="_blank" rel="noreferrer">← View live portfolio</a></div>
     </motion.div>
-  );
+  </motion.div>;
 }
 
 /* ── Admin Dashboard ─────────────────────────────────────────── */
@@ -989,74 +828,60 @@ function AdminMessagesManager({ messages, onRead }) {
 /* ── 6. Admin Appearance Manager ────────────────────────────── */
 function AdminAppearanceManager({ onToast }) {
   const [photo, setPhoto] = useState(getStoredPhoto);
+  const [uploading, setUploading] = useState(false);
 
-  const savePhoto = (e) => {
-    const file = e.target.files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = reader.result;
-      localStorage.setItem(PHOTO_KEY, dataUrl);
-      setPhoto(dataUrl);
-      if (supabase) {
-        onToast('Uploading portrait to cloud database…');
-        const res = await uploadProfilePhoto(file, dataUrl);
-        if (res.error) {
-          onToast(`⚠️ Saved locally, cloud sync error: ${res.error.message || res.error}`);
-        } else {
-          onToast('✓ Portrait synchronized to live cloud database!');
-        }
-      } else {
-        onToast('Portrait updated and saved.');
-      }
-    };
-    reader.readAsDataURL(file);
+  useEffect(() => {
+    let active = true;
+    if (supabase) supabase.from('site_settings').select('value').eq('key', 'profile_photo_url').maybeSingle().then(({ data, error }) => {
+      if (active && !error && data?.value) setPhoto(data.value);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const cachePhoto = url => {
+    setPhoto(url);
+    try { localStorage.setItem(PHOTO_KEY, url); } catch {}
+  };
+
+  const savePhoto = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || uploading) return;
+    setUploading(true);
+    onToast('Uploading your portrait…');
+    try {
+      const result = await uploadProfilePhoto(file);
+      if (result.error) throw result.error;
+      cachePhoto(result.url);
+      onToast('✓ Photo saved to the cloud and published to your portfolio.');
+    } catch (error) {
+      onToast('Photo was not saved: ' + (error.message || 'Please try again.'));
+    } finally { setUploading(false); }
   };
 
   const resetPhoto = async () => {
-    localStorage.removeItem(PHOTO_KEY);
-    setPhoto(defaultPhoto);
-    if (supabase) {
-      await supabase.from('site_settings').delete().eq('key', 'profile_photo_url');
-    }
-    onToast('Restored default hero photograph.');
+    if (uploading) return;
+    setUploading(true);
+    try {
+      const { error } = await resetProfilePhoto();
+      if (error) throw error;
+      cachePhoto(defaultPhoto);
+      onToast('✓ Default portrait restored on your live portfolio.');
+    } catch (error) {
+      onToast('Photo was not restored: ' + (error.message || 'Please try again.'));
+    } finally { setUploading(false); }
   };
 
-  return (
-    <section className="admin-panel appearance-panel">
-      <div className="panel-header">
-        <div>
-          <p className="eyebrow">Visual Brand & Media</p>
-          <h2>Hero Portrait & Presentation</h2>
-        </div>
-        <span className="status-badge"><FiCheckCircle /> {supabase ? 'Supabase Storage' : 'Local Storage Cache'}</span>
+  return <section className="admin-panel appearance-panel" aria-busy={uploading}>
+    <div className="panel-header"><div><p className="eyebrow">Visual brand & media</p><h2>Hero portrait</h2></div><span className="status-badge"><FiCheckCircle /> Cloud connected</span></div>
+    <div className="appearance-grid">
+      <div className="appearance-preview"><div className="appearance-photo-frame"><img src={photo} alt="Current portrait" /></div><div><strong>Portfolio portrait</strong><p>Your photo appears in the sketch frame on your live homepage. A transparent PNG works best with this style.</p></div></div>
+      <div className="appearance-controls">
+        <label className="upload-zone"><FiUploadCloud /><strong>{uploading ? 'Saving your portrait…' : 'Upload new portrait'}</strong><span>JPG, PNG, WEBP, or AVIF · Up to 10 MB</span><input aria-label="Upload new portrait" type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={uploading} onChange={savePhoto} /></label>
+        <button className="secondary-button" disabled={uploading} onClick={resetPhoto}><FiRefreshCw /> Restore default photo</button>
       </div>
-
-      <div className="appearance-grid">
-        <div className="appearance-preview">
-          <div className="appearance-photo-frame">
-            <img src={photo} alt="Current portrait" />
-          </div>
-          <div>
-            <strong>3D Holographic Card Portrait</strong>
-            <p>This image is framed with the 3D perspective glass card on your homepage hero.</p>
-          </div>
-        </div>
-
-        <div className="appearance-controls">
-          <label className="upload-zone">
-            <FiUploadCloud />
-            <strong>Upload New Portrait</strong>
-            <span>PNG, JPG, or WEBP · High Resolution Recommended</span>
-            <input type="file" accept="image/*" onChange={savePhoto} />
-          </label>
-          <button className="secondary-button" onClick={resetPhoto}>
-            <FiRefreshCw /> Restore Default Photo
-          </button>
-        </div>
-      </div>
-    </section>
-  );
+    </div>
+  </section>;
 }
 
 /* ── Admin Resume / CV Manager ───────────────────────────────── */
@@ -1576,21 +1401,28 @@ function ExperienceEditorModal({ experience, onClose, onSave }) {
 
 /* ── Export Root Admin App ───────────────────────────────────── */
 export default function AdminApp() {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('kalab_admin_session');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
+  const [checking, setChecking] = useState(true);
 
-  const handleLogout = () => {
+  useEffect(() => {
+    let active = true;
     localStorage.removeItem('kalab_admin_session');
+    if (!supabase) { setChecking(false); return; }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (active && event !== 'INITIAL_SESSION') setUser(isPortfolioOwner(session?.user) ? session.user : null);
+    });
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (active) setUser(!error && isPortfolioOwner(data?.user) ? data.user : null);
+    }).catch(() => { if (active) setUser(null); }).finally(() => { if (active) setChecking(false); });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, []);
+
+  const handleLogout = async () => {
     setUser(null);
+    localStorage.removeItem('kalab_admin_session');
+    if (supabase) await supabase.auth.signOut({ scope: 'local' });
   };
 
-  return user
-    ? <AdminDashboard user={user} onLogout={handleLogout} />
-    : <AdminLogin onLogin={setUser} />;
+  if (checking) return <div className="admin-shell auth-shell"><p role="status">Checking your sign-in…</p></div>;
+  return user ? <AdminDashboard user={user} onLogout={handleLogout} /> : <AdminLogin onLogin={setUser} />;
 }

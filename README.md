@@ -20,7 +20,7 @@ The existing project data, Supabase content loading, custom project images, prof
 
 The contact form sends directly to the existing portfolio Supabase `messages` table and confirms receipt only after a successful insert. It never launches an email draft. If sending fails or times out, the entered message stays in the form for retrying. The separate email link still opens the visitor's mail app intentionally. The header's “Let's talk” action opens the contact page.
 
-`src/supabase-public-config.json` contains only the portfolio project URL and its public publishable browser key. It lets contact submissions work when the content/CMS environment variables are absent; existing content loading is unaffected. This is not a secret or service-role key. Database access is restricted by `supabase/migrations/20261130_secure_contact_delivery.sql`: visitors may submit validated messages but cannot read them, change read status, or edit portfolio content. Message management requires the owner's Supabase Auth account. Messages can be viewed in Supabase Studio → Table Editor → messages; email notifications are not configured.
+`src/supabase-public-config.json` contains only the portfolio project URL and its public publishable browser key. It supplies the portfolio, contact form, and owner console when environment variables are absent; a configured project URL/key still takes priority. This is not a secret or service-role key. Database access is restricted by `supabase/migrations/20261130_secure_contact_delivery.sql`: visitors may submit validated messages but cannot read them, change read status, or edit portfolio content. Message management requires the owner's Supabase Auth account. Messages can be viewed in Supabase Studio → Table Editor → messages; email notifications are not configured.
 
 ## Run locally
 
@@ -44,7 +44,7 @@ The Admin Console is served in total isolation at `http://localhost:5176`. Witho
 3. Copy `.env.example` to `.env` and add the project URL and anon key.
 4. Restart the Vite dev server.
 
-The connected dashboard now loads projects, skills, experience, and messages from Supabase. Public visitors can read published projects and submit contact messages; authenticated users can manage the content. The appearance upload keeps a browser fallback and will use Supabase Storage once a restricted `portfolio-assets` bucket is configured for the signed-in owner.
+The connected dashboard now loads projects, skills, experience, and messages from Supabase. Public visitors can read published projects and submit contact messages; authenticated users can manage the content. The owner console uses Supabase Auth. Local master-password and browser-flag sign-ins are no longer accepted. The existing owner account can upload a portrait to the public `portfolio-assets/profile/` folder; only that owner can create, update, or remove these assets. The upload supports JPG, PNG, WEBP, and AVIF up to 10 MB. The profile URL is written to `site_settings` after the upload succeeds, and the public homepage reads it on load. Failures leave the previous photo in place, and restoring the default updates the cloud setting too.
 
 Required `.env` values:
 
@@ -62,3 +62,9 @@ npm run build
 ```
 
 Deploy the repository to Vercel and add the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` environment variables.
+
+## Owner portrait upload
+
+Sign in to the admin console using the existing portfolio Supabase Auth owner account. `src/owner-auth.js` checks the owner identity; database and Storage policies enforce it on the server. The old local master password does not create a cloud session. The migration `owner_portrait_storage` provisions the public photo bucket and owner-only object policies without allowing public writes to profile settings.
+
+Run the authentication regression checks with `node --test src/owner-auth.test.js`.

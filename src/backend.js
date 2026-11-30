@@ -1,14 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import publicBackend from './supabase-public-config.json';
+import { requireOwner } from './owner-auth';
 
-const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.NEXT_PUBLIC_SUPABASE_URL || publicBackend.url;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || (url === publicBackend.url ? publicBackend.publishableKey : undefined);
 export const supabase = url && key ? createClient(url, key) : null;
-// The contact form can receive messages even when content/CMS environment variables are absent.
-// This public browser key relies on database policies; it is never a service-role key.
-export const contactSupabase = supabase || createClient(publicBackend.url, publicBackend.publishableKey, {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-});
+// Both public content and the owner console use the same project and real Auth session.
+export const contactSupabase = supabase;
 
 function normalizeProject(p, idx) {
   if (!p) return null;
@@ -291,33 +289,47 @@ export async function createSimpleRecord(table, record) {
   return supabase.from(table).insert(record).select().single();
 }
 
-export async function uploadProfilePhoto(file, base64Fallback = null) {
-  if (!supabase) return { url: base64Fallback, error: null };
-  let photoUrl = null;
+const portraitTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
+export async function uploadProfilePhoto(file) {
+  let uploadedPath = null;
   try {
-    const extension = file?.name?.split('.').pop()?.toLowerCase() || 'jpg';
-    const path = `profile/hero-${Date.now()}.${extension}`;
-    const upload = await supabase.storage.from('portfolio-assets').upload(path, file, { upsert: true, contentType: file?.type || 'image/jpeg' });
-    if (!upload.error) {
-      const { data } = supabase.storage.from('portfolio-assets').getPublicUrl(path);
-      photoUrl = data?.publicUrl;
+    if (!supabase) throw new Error('The cloud connection is unavailable.');
+    await requireOwner(supabase);
+    const extension = portraitTypes[file?.type];
+    if (!extension) throw new Error('Choose a JPG, PNG, WEBP, or AVIF image.');
+    if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('Choose an image smaller than 10 MB.');
+    const path = 'profile/hero-' + crypto.randomUUID() + '.' + extension;
+    const { error: uploadError } = await supabase.storage.from('portfolio-assets').upload(path, file, {
+      upsert: false, contentType: file.type, cacheControl: '31536000',
+    });
+    if (uploadError) throw uploadError;
+    uploadedPath = path;
+    const { data } = supabase.storage.from('portfolio-assets').getPublicUrl(path);
+    if (!data?.publicUrl) throw new Error('The photo URL could not be created.');
+    const { error: settingError } = await supabase.from('site_settings').upsert({
+      key: 'profile_photo_url', value: data.publicUrl,
+    }).select('key,value').single();
+    if (settingError) throw settingError;
+    return { url: data.publicUrl, error: null };
+  } catch (error) {
+    if (uploadedPath) {
+      try { await supabase.storage.from('portfolio-assets').remove([uploadedPath]); } catch {}
     }
-  } catch (err) {}
-
-  if (!photoUrl && base64Fallback) {
-    photoUrl = base64Fallback;
+    return { url: null, error };
   }
+}
 
-  if (photoUrl) {
-    const setting = await supabase.from('site_settings').upsert({
-      key: 'profile_photo_url',
-      value: photoUrl
-    }).select().single();
-    return { url: photoUrl, error: setting.error };
-  }
-
-  return { url: null, error: { message: 'Could not upload or encode photo.' } };
+export async function resetProfilePhoto() {
+  try {
+    if (!supabase) throw new Error('The cloud connection is unavailable.');
+    await requireOwner(supabase);
+    const { error } = await supabase.from('site_settings').upsert({
+      key: 'profile_photo_url', value: '/photo.jpg',
+    }).select('key,value').single();
+    if (error) throw error;
+    return { error: null };
+  } catch (error) { return { error }; }
 }
 
 export async function markMessageRead(id) {
