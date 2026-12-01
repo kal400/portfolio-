@@ -14,14 +14,31 @@ export async function signInOwner(client, email, password) {
   return data.user;
 }
 
-export async function emailOwnerSignInLink(client, email) {
+export async function emailOwnerSignInLink(client, email, redirectTo = OWNER_SIGN_IN_URL) {
   if (email.trim().toLowerCase() !== OWNER_EMAIL) {
     throw new Error('Enter the email address for your portfolio owner account.');
   }
   const { error } = await client.auth.signInWithOtp({
     email: OWNER_EMAIL,
-    options: { shouldCreateUser: false, emailRedirectTo: OWNER_SIGN_IN_URL },
+    options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
   });
+  if (error) throw error;
+}
+
+export async function sendOwnerPasswordReset(client, email, redirectTo = OWNER_SIGN_IN_URL) {
+  if (email.trim().toLowerCase() !== OWNER_EMAIL) {
+    throw new Error('Enter the email address for your portfolio owner account.');
+  }
+  const { error } = await client.auth.resetPasswordForEmail(OWNER_EMAIL, { redirectTo });
+  if (error) throw error;
+}
+
+export async function updateOwnerPassword(client, newPassword) {
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error('Password must be at least 6 characters.');
+  }
+  await requireOwner(client);
+  const { error } = await client.auth.updateUser({ password: newPassword });
   if (error) throw error;
 }
 

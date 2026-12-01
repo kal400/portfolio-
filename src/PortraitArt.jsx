@@ -13,7 +13,7 @@ export default function PortraitArt({ src, onError }) {
         <path d="M145 40V519M427 36V490M117 61H448M95 151H451M87 283H478M70 459H387" />
         <path d="M139 51H151M421 51H433M139 505H151M421 144H433" />
       </g>
-      <path d={silhouette} fill="#ded0bc" aria-hidden="true" />
+      <path d={silhouette} className="portrait-backdrop" fill="#ded0bc" aria-hidden="true" />
       <image href={src} x="69" y="61" width="402" height="502" preserveAspectRatio="xMidYMin slice" clipPath={`url(#${id}-clip)`} onError={onError} />
       <path d={silhouette} className="portrait-outline" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" />
       <path d={silhouette} transform="translate(-5 4)" fill="none" stroke="currentColor" strokeWidth=".65" opacity=".5" aria-hidden="true" />

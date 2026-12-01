@@ -11,7 +11,10 @@ import {
   markMessageRead, removeRecord, saveCvDocument, saveExperienceList, saveProjectsList,
   saveSkillsList, supabase, updateRecord, uploadProfilePhoto, resetProfilePhoto
 } from '../backend';
-import { emailOwnerSignInLink, isPortfolioOwner, OWNER_EMAIL, signInOwner } from '../owner-auth';
+import {
+  emailOwnerSignInLink, isPortfolioOwner, OWNER_EMAIL,
+  sendOwnerPasswordReset, signInOwner, updateOwnerPassword
+} from '../owner-auth';
 import {
   CONTENT_KEY, PHOTO_KEY, defaultCv, defaultPhoto, getStoredCv, getStoredPhoto, projects,
   readStored, setStoredCv, skillsData
@@ -29,11 +32,31 @@ const adminNav = [
 
 function Arrow() { return <FiArrowUpRight className="arrow-icon" aria-hidden="true" />; }
 
+function getCurrentRedirectUrl() {
+  if (typeof window === 'undefined') return undefined;
+  return `${window.location.origin}/`;
+}
+
+function readAuthHashError() {
+  if (typeof window === 'undefined') return '';
+  const rawHash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+  const hashParams = new URLSearchParams(rawHash);
+  const queryParams = new URLSearchParams(window.location.search);
+  const desc = hashParams.get('error_description') || queryParams.get('error_description');
+  const code = hashParams.get('error_code') || queryParams.get('error_code');
+  if (!desc && !code) return '';
+  window.history.replaceState(null, '', window.location.pathname);
+  if (code === 'otp_expired') {
+    return 'That email link expired or was already used (some email apps pre-scan links). Request a fresh link or password reset below.';
+  }
+  return desc ? desc.replace(/\+/g, ' ') : 'Sign-in link could not be verified.';
+}
+
 /* ── Owner sign-in ────────────────────────────────────────── */
 function AdminLogin({ onLogin }) {
   const [email, setEmail] = useState(OWNER_EMAIL);
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => readAuthHashError());
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(null);
 
@@ -50,7 +73,7 @@ function AdminLogin({ onLogin }) {
       onLogin(owner);
     } catch (err) {
       setError(err.code === 'invalid_credentials'
-        ? 'Supabase could not verify that email and password. You can request a sign-in link below.'
+        ? 'Supabase could not verify that email and password. You can request a sign-in link or reset your password below.'
         : err.message || 'Sign-in failed. Please check your email and password.');
     } finally {
       setPending(null);
@@ -64,10 +87,26 @@ function AdminLogin({ onLogin }) {
     setPending('email');
     try {
       if (!supabase) throw new Error('The owner account connection is unavailable. Please try again later.');
-      await emailOwnerSignInLink(supabase, email);
+      await emailOwnerSignInLink(supabase, email, getCurrentRedirectUrl());
       setNotice('Check your email for a one-time link to open the admin console.');
     } catch (err) {
       setError(err.message || 'The sign-in link could not be sent. Please try again.');
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const sendPasswordReset = async () => {
+    if (pending) return;
+    setError('');
+    setNotice('');
+    setPending('reset');
+    try {
+      if (!supabase) throw new Error('The owner account connection is unavailable. Please try again later.');
+      await sendOwnerPasswordReset(supabase, email, getCurrentRedirectUrl());
+      setNotice('Password reset link sent. Open it to set a new permanent password.');
+    } catch (err) {
+      setError(err.message || 'The password reset email could not be sent. Please try again.');
     } finally {
       setPending(null);
     }
@@ -83,10 +122,52 @@ function AdminLogin({ onLogin }) {
         <label>Password<input name="password" type="password" autoComplete="current-password" required disabled={Boolean(pending)} value={password} onChange={event => setPassword(event.target.value)} /></label>
         <button className="primary-button auth-submit-btn" disabled={Boolean(pending)} style={{ width: '100%', justifyContent: 'center' }}>{pending === 'password' ? 'Signing in…' : 'Sign in to console'} <Arrow /></button>
         <button className="secondary-button" type="button" onClick={sendSignInLink} disabled={Boolean(pending)} style={{ width: '100%', marginTop: 10, justifyContent: 'center' }}>{pending === 'email' ? 'Sending link…' : 'Email me a sign-in link'}</button>
+        <button className="secondary-button" type="button" onClick={sendPasswordReset} disabled={Boolean(pending)} style={{ width: '100%', marginTop: 8, justifyContent: 'center' }}>{pending === 'reset' ? 'Sending reset…' : 'Reset password by email'}</button>
         {error && <div className="auth-error-chip" role="alert">{error}</div>}
         {notice && <p role="status">{notice}</p>}
       </form>
       <div className="auth-footer-nav" style={{ marginTop: 28 }}><a href="https://kalab-portfolio.vercel.app" target="_blank" rel="noreferrer">← View live portfolio</a></div>
+    </motion.div>
+  </motion.div>;
+}
+
+function OwnerPasswordRecovery({ onComplete, onCancel }) {
+  const [newPass, setNewPass] = useState('');
+  const [confirmPass, setConfirmPass] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async event => {
+    event.preventDefault();
+    if (saving) return;
+    setError('');
+    if (newPass !== confirmPass) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateOwnerPassword(supabase, newPass);
+      onComplete();
+    } catch (err) {
+      setError(err.message || 'Could not update password. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return <motion.div className="admin-shell auth-shell" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.div className="auth-card" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+      <div className="auth-header-row"><a className="reference-brand" href="/"><span>KA</span><strong>Kalab</strong></a><span className="auth-badge">PASSWORD RESET</span></div>
+      <p className="eyebrow">Account recovery</p><h1>Set new password</h1>
+      <p>Choose a new password for your portfolio owner account.</p>
+      <form onSubmit={handleSave} style={{ marginTop: 24 }} aria-busy={saving}>
+        <label>New password<input type="password" autoComplete="new-password" minLength={6} required disabled={saving} value={newPass} onChange={e => setNewPass(e.target.value)} /></label>
+        <label>Confirm password<input type="password" autoComplete="new-password" minLength={6} required disabled={saving} value={confirmPass} onChange={e => setConfirmPass(e.target.value)} /></label>
+        <button className="primary-button auth-submit-btn" disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>{saving ? 'Saving…' : 'Save new password'} <Arrow /></button>
+        <button className="secondary-button" type="button" onClick={onCancel} disabled={saving} style={{ width: '100%', marginTop: 10, justifyContent: 'center' }}>Skip to console</button>
+        {error && <div className="auth-error-chip" role="alert">{error}</div>}
+      </form>
     </motion.div>
   </motion.div>;
 }
@@ -1425,13 +1506,22 @@ function ExperienceEditorModal({ experience, onClose, onSave }) {
 export default function AdminApp() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [recoveryMode, setRecoveryMode] = useState(() => (
+    typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
+  ));
 
   useEffect(() => {
     let active = true;
     localStorage.removeItem('kalab_admin_session');
     if (!supabase) { setChecking(false); return; }
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (active && event !== 'INITIAL_SESSION') setUser(isPortfolioOwner(session?.user) ? session.user : null);
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY' && isPortfolioOwner(session?.user)) {
+        setRecoveryMode(true);
+        setUser(session.user);
+        return;
+      }
+      if (event !== 'INITIAL_SESSION') setUser(isPortfolioOwner(session?.user) ? session.user : null);
     });
     supabase.auth.getUser().then(({ data, error }) => {
       if (active) setUser(!error && isPortfolioOwner(data?.user) ? data.user : null);
@@ -1441,10 +1531,14 @@ export default function AdminApp() {
 
   const handleLogout = async () => {
     setUser(null);
+    setRecoveryMode(false);
     localStorage.removeItem('kalab_admin_session');
     if (supabase) await supabase.auth.signOut({ scope: 'local' });
   };
 
   if (checking) return <div className="admin-shell auth-shell"><p role="status">Checking your sign-in…</p></div>;
+  if (user && recoveryMode) {
+    return <OwnerPasswordRecovery onComplete={() => setRecoveryMode(false)} onCancel={() => setRecoveryMode(false)} />;
+  }
   return user ? <AdminDashboard user={user} onLogout={handleLogout} /> : <AdminLogin onLogin={setUser} />;
 }

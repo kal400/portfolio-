@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OWNER_EMAIL, OWNER_ID, emailOwnerSignInLink, isPortfolioOwner, signInOwner, requireOwner } from './owner-auth.js';
+import {
+  OWNER_EMAIL, OWNER_ID, emailOwnerSignInLink, isPortfolioOwner,
+  requireOwner, sendOwnerPasswordReset, signInOwner, updateOwnerPassword
+} from './owner-auth.js';
 
 test('email sign-in targets only the existing owner and the live admin callback', async () => {
   const requests = [];
@@ -47,4 +50,27 @@ test('uploads require a currently validated owner', async () => {
   await assert.rejects(requireOwner({ auth: { getUser: async () => ({ data: { user: null }, error: new Error('expired') }) } }), /Please sign in/);
   const owner = { id: OWNER_ID };
   assert.equal(await requireOwner({ auth: { getUser: async () => ({ data: { user: owner }, error: null }) } }), owner);
+});
+
+test('password reset targets only owner and supports custom redirectTo', async () => {
+  const requests = [];
+  const client = { auth: { resetPasswordForEmail: async (email, opts) => {
+    requests.push({ email, opts });
+    return { error: null };
+  } } };
+  await assert.rejects(sendOwnerPasswordReset(client, 'other@example.com'), /owner account/);
+  await sendOwnerPasswordReset(client, OWNER_EMAIL, 'http://localhost:5176/');
+  assert.deepEqual(requests, [{ email: OWNER_EMAIL, opts: { redirectTo: 'http://localhost:5176/' } }]);
+});
+
+test('updateOwnerPassword enforces owner session and minimum length', async () => {
+  let updated = null;
+  const owner = { id: OWNER_ID };
+  const client = { auth: {
+    getUser: async () => ({ data: { user: owner }, error: null }),
+    updateUser: async payload => { updated = payload; return { error: null }; },
+  } };
+  await assert.rejects(updateOwnerPassword(client, '123'), /at least 6/);
+  await updateOwnerPassword(client, 'new-secure-pass');
+  assert.deepEqual(updated, { password: 'new-secure-pass' });
 });
