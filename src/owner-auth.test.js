@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OWNER_ID, isPortfolioOwner, signInOwner, requireOwner } from './owner-auth.js';
+import { OWNER_EMAIL, OWNER_ID, emailOwnerSignInLink, isPortfolioOwner, signInOwner, requireOwner } from './owner-auth.js';
+
+test('email sign-in targets only the existing owner and the live admin callback', async () => {
+  const requests = [];
+  const client = { auth: { signInWithOtp: async input => {
+    requests.push(input);
+    return { error: null };
+  } } };
+  await assert.rejects(emailOwnerSignInLink(client, 'other@example.com'), /owner account/);
+  assert.equal(requests.length, 0);
+  await emailOwnerSignInLink(client, ` ${OWNER_EMAIL.toUpperCase()} `);
+  assert.deepEqual(requests, [{ email: OWNER_EMAIL, options: {
+    shouldCreateUser: false, emailRedirectTo: 'https://kalab-admin.vercel.app/',
+  } }]);
+});
 
 test('local admin flags and matching email cannot grant owner access', () => {
   assert.equal(isPortfolioOwner({ email: 'kaleabawoe@gmail.com', role: 'owner' }), false);

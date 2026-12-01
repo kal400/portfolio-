@@ -11,7 +11,7 @@ import {
   markMessageRead, removeRecord, saveCvDocument, saveExperienceList, saveProjectsList,
   saveSkillsList, supabase, updateRecord, uploadProfilePhoto, resetProfilePhoto
 } from '../backend';
-import { isPortfolioOwner, signInOwner } from '../owner-auth';
+import { emailOwnerSignInLink, isPortfolioOwner, OWNER_EMAIL, signInOwner } from '../owner-auth';
 import {
   CONTENT_KEY, PHOTO_KEY, defaultCv, defaultPhoto, getStoredCv, getStoredPhoto, projects,
   readStored, setStoredCv, skillsData
@@ -31,25 +31,45 @@ function Arrow() { return <FiArrowUpRight className="arrow-icon" aria-hidden="tr
 
 /* ── Owner sign-in ────────────────────────────────────────── */
 function AdminLogin({ onLogin }) {
-  const [email, setEmail] = useState(() => import.meta.env.VITE_ADMIN_EMAIL || 'kaleabawoe@gmail.com');
+  const [email, setEmail] = useState(OWNER_EMAIL);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [pending, setPending] = useState(null);
 
   const handleSubmit = async event => {
     event.preventDefault();
-    if (loading) return;
+    if (pending) return;
     setError('');
-    setLoading(true);
+    setNotice('');
+    setPending('password');
     try {
       if (!supabase) throw new Error('The owner account connection is unavailable. Please try again later.');
       const owner = await signInOwner(supabase, email, password);
       setPassword('');
       onLogin(owner);
     } catch (err) {
-      setError(err.message || 'Sign-in failed. Please check your email and password.');
+      setError(err.code === 'invalid_credentials'
+        ? 'Supabase could not verify that email and password. You can request a sign-in link below.'
+        : err.message || 'Sign-in failed. Please check your email and password.');
     } finally {
-      setLoading(false);
+      setPending(null);
+    }
+  };
+
+  const sendSignInLink = async () => {
+    if (pending) return;
+    setError('');
+    setNotice('');
+    setPending('email');
+    try {
+      if (!supabase) throw new Error('The owner account connection is unavailable. Please try again later.');
+      await emailOwnerSignInLink(supabase, email);
+      setNotice('Check your email for a one-time link to open the admin console.');
+    } catch (err) {
+      setError(err.message || 'The sign-in link could not be sent. Please try again.');
+    } finally {
+      setPending(null);
     }
   };
 
@@ -58,11 +78,13 @@ function AdminLogin({ onLogin }) {
       <div className="auth-header-row"><a className="reference-brand" href="/"><span>KA</span><strong>Kalab</strong></a><span className="auth-badge">OWNER ACCESS</span></div>
       <p className="eyebrow">Portfolio management</p><h1>Owner sign in</h1>
       <p>Sign in with your portfolio owner account to update photos, projects, and messages.</p>
-      <form onSubmit={handleSubmit} style={{ marginTop: 24 }} aria-busy={loading}>
-        <label>Administrator email<input name="email" type="email" autoComplete="username" required disabled={loading} value={email} onChange={event => setEmail(event.target.value)} /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required disabled={loading} value={password} onChange={event => setPassword(event.target.value)} /></label>
-        <button className="primary-button auth-submit-btn" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>{loading ? 'Signing in…' : 'Sign in to console'} <Arrow /></button>
+      <form onSubmit={handleSubmit} style={{ marginTop: 24 }} aria-busy={Boolean(pending)}>
+        <label>Administrator email<input name="email" type="email" autoComplete="username" required disabled={Boolean(pending)} value={email} onChange={event => setEmail(event.target.value)} /></label>
+        <label>Password<input name="password" type="password" autoComplete="current-password" required disabled={Boolean(pending)} value={password} onChange={event => setPassword(event.target.value)} /></label>
+        <button className="primary-button auth-submit-btn" disabled={Boolean(pending)} style={{ width: '100%', justifyContent: 'center' }}>{pending === 'password' ? 'Signing in…' : 'Sign in to console'} <Arrow /></button>
+        <button className="secondary-button" type="button" onClick={sendSignInLink} disabled={Boolean(pending)} style={{ width: '100%', marginTop: 10, justifyContent: 'center' }}>{pending === 'email' ? 'Sending link…' : 'Email me a sign-in link'}</button>
         {error && <div className="auth-error-chip" role="alert">{error}</div>}
+        {notice && <p role="status">{notice}</p>}
       </form>
       <div className="auth-footer-nav" style={{ marginTop: 28 }}><a href="https://kalab-portfolio.vercel.app" target="_blank" rel="noreferrer">← View live portfolio</a></div>
     </motion.div>

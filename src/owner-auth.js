@@ -1,4 +1,6 @@
 export const OWNER_ID = '2ceb42f1-3bfc-4051-99de-70e26f5ebe1f';
+export const OWNER_EMAIL = 'kaleabawoe@gmail.com';
+export const OWNER_SIGN_IN_URL = 'https://kalab-admin.vercel.app/';
 
 export const isPortfolioOwner = user => Boolean(user?.id && user.id === OWNER_ID);
 
@@ -10,6 +12,17 @@ export async function signInOwner(client, email, password) {
     throw new Error('This account does not have access to this portfolio.');
   }
   return data.user;
+}
+
+export async function emailOwnerSignInLink(client, email) {
+  if (email.trim().toLowerCase() !== OWNER_EMAIL) {
+    throw new Error('Enter the email address for your portfolio owner account.');
+  }
+  const { error } = await client.auth.signInWithOtp({
+    email: OWNER_EMAIL,
+    options: { shouldCreateUser: false, emailRedirectTo: OWNER_SIGN_IN_URL },
+  });
+  if (error) throw error;
 }
 
 export async function requireOwner(client) {
