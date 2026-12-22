@@ -726,3 +726,6 @@ html[data-motion="reduced"] { scroll-behavior: auto; }
 :root[data-theme="dark"] .site-footer { color: #96a098; }
 :root[data-theme="dark"] .motion-toggle { color: #a3b0a9; }
 :root[data-theme="dark"] .motion-toggle:hover { color: var(--accent); }
+
+/* In two columns, a last card without a partner takes the whole row. */
+@media (max-width: 760px) { .gallery-card:nth-child(even):last-child { grid-column: 1 / -1; } }
