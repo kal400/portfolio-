@@ -230,7 +230,9 @@ export default function Portfolio() {
   useEffect(() => { writeLocal('kalab-motion-paused', motionPaused); }, [motionPaused]);
   useEffect(() => { document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'full'; }, [reducedMotion]);
 
-  const allProjects = (Array.isArray(content?.projects) && content.projects.length ? content.projects : [projects[1], projects[0], ...projects.slice(2)])
+  const savedProjects = Array.isArray(content?.projects) ? content.projects : [];
+  const missing = projects.filter(p => p.builtIn && !savedProjects.some(saved => saved?.title === p.title));
+  const allProjects = (savedProjects.length ? [...missing, ...savedProjects] : [projects[1], projects[0], ...projects.slice(2)])
     .filter(p => p && typeof p.title === 'string' && p.published !== false);
   const search = query.trim().toLowerCase();
   const availableProjects = allProjects.filter(project => [project.title, project.category, ...tagsFor(project)].filter(Boolean).join(' ').toLowerCase().includes(search));
