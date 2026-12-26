@@ -25,6 +25,26 @@ export const navItems = ['Home', 'About', 'Process', 'Skills', 'Portfolio', 'Ser
 
 export const projects = [
   {
+    id: 'krar',
+    title: 'Krar',
+    category: 'Playable Instrument',
+    url: 'krar',
+    description: 'The krar is the six-string lyre of Ethiopia and Eritrea. This one can be played in the browser: drag across the strings, tune it to six Ethiopian scales, pluck or strum, learn a tune string by string, and keep or share your songs.',
+    image_url: '/images/krar.png',
+    tags: ['React', 'TypeScript', 'Web Audio', 'Canvas', 'Capacitor'],
+    tone: 'blue',
+    featured: true,
+    year: '2026',
+    metric: '6 strings, 6 scales',
+    highlights: [
+      'Uses published Ethiopian tunings instead of piano notes, and a physical model of each string. There are no recordings.',
+      'On a phone the strings fill the screen. It plays with several fingers and works without internet.',
+      'Learn mode plays a tune in short parts, lights up the next string and waits for you.'
+    ],
+    liveUrl: '/projects/krar/index.html',
+    builtIn: true // Lives in this site, so it shows even when the saved list was made without it.
+  },
+  {
     id: 'nova-finance',
     title: 'Nova Finance',
     category: 'Fintech Analytics & Operations',
