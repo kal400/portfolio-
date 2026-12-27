@@ -727,5 +727,16 @@ html[data-motion="reduced"] { scroll-behavior: auto; }
 :root[data-theme="dark"] .motion-toggle { color: #a3b0a9; }
 :root[data-theme="dark"] .motion-toggle:hover { color: var(--accent); }
 
+/* Krar leads the gallery as one wide card. */
+.gallery-card.card-krar { --card-tint: #dfe3ff; --card-color: #2338d9; grid-column: 1 / -1; }
+.visual-krar { background: #2338d9; }
+.gallery-card .project-visual.visual-krar > div { border: 0; box-shadow: none; filter: none; }
+:root[data-theme="dark"] .gallery-card.card-krar { --card-tint: #252b52; --card-color: #c3caff; }
+@media (min-width: 761px) {
+  .card-krar .project-card-button { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); align-items: center; }
+  .card-krar .gallery-card-body { padding: 20px 28px; }
+  .gallery-card.card-krar .gallery-card-heading { font-size: 34px; letter-spacing: -1px; }
+  .gallery-card.card-krar .gallery-card-summary { font-size: 15px; }
+}
 /* In two columns, a last card without a partner takes the whole row. */
 @media (max-width: 760px) { .gallery-card:nth-child(even):last-child { grid-column: 1 / -1; } }
