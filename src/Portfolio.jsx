@@ -340,7 +340,7 @@ export default function Portfolio() {
           <p className="dialog-lead">{projectDialog.description}</p>
           {projectDialog.highlights?.length > 0 && <div className="about-disciplines"><h3>Project details</h3><ul className="project-highlights">{projectDialog.highlights.map(item => <li key={item}>{item}</li>)}</ul></div>}
           <p className="case-technologies">{tagsFor(projectDialog).join(' · ')}</p>
-          <div className="dialog-actions">{(projectDialog.liveUrl || projectDialog.live_url) && <ExternalLink href={projectDialog.liveUrl || projectDialog.live_url}>Visit project</ExternalLink>}{(projectDialog.githubUrl || projectDialog.repo_url) && <ExternalLink href={projectDialog.githubUrl || projectDialog.repo_url}>View source</ExternalLink>}</div>
+          <div className="dialog-actions">{(projectDialog.liveUrl || projectDialog.live_url) && <ExternalLink href={projectDialog.liveUrl || projectDialog.live_url}>Visit project</ExternalLink>}{projectDialog.androidUrl && <a className="text-link" href={projectDialog.androidUrl} download>Get the Android app<span aria-hidden="true">↓</span></a>}{(projectDialog.githubUrl || projectDialog.repo_url) && <ExternalLink href={projectDialog.githubUrl || projectDialog.repo_url}>View source</ExternalLink>}</div>
         </Dialog>}
       </div>
     </MotionConfig>
