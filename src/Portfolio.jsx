@@ -11,7 +11,6 @@ const EMAIL = 'kaleabawoe@gmail.com';
 const keyFor = project => String(project.id || project.title);
 const tagsFor = project => Array.isArray(project.tags) ? project.tags : Array.isArray(project.tech_stack) ? project.tech_stack : [];
 const summaries = {
-  'Krar': 'The six-string Ethiopian lyre, playable in your browser and on your phone.',
   'Form Studio': 'A quiet digital home for an architecture practice.',
   'Nova Finance': 'A clearer view of everyday finances.',
   'Field Notes': 'A considered space for stories and ideas.',
@@ -39,7 +38,7 @@ function ScrollProgress() {
 
 const ProjectCard = React.forwardRef(function ProjectCard({ project, index, onOpen, reduced }, ref) {
   const present = useIsPresent();
-  return <motion.article ref={ref} layout={reduced ? false : 'position'} className={`gallery-card card-${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')} ${index < 3 ? 'gallery-card-featured' : ''}`} aria-hidden={!present || undefined}
+  return <motion.article ref={ref} layout={reduced ? false : 'position'} className={`gallery-card card-${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')} ${index < 2 ? 'gallery-card-featured' : ''}`} aria-hidden={!present || undefined}
     initial={reduced ? false : { opacity: 0, y: 35 }}
     animate={reduced ? { opacity: 1, y: 0 } : undefined}
     whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.12 }}
@@ -231,9 +230,7 @@ export default function Portfolio() {
   useEffect(() => { writeLocal('kalab-motion-paused', motionPaused); }, [motionPaused]);
   useEffect(() => { document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'full'; }, [reducedMotion]);
 
-  const savedProjects = Array.isArray(content?.projects) ? content.projects : [];
-  const missing = projects.filter(p => p.builtIn && !savedProjects.some(saved => saved?.title === p.title));
-  const allProjects = (savedProjects.length ? [...missing, ...savedProjects] : [projects[0], projects[2], projects[1], ...projects.slice(3)])
+  const allProjects = (Array.isArray(content?.projects) && content.projects.length ? content.projects : [projects[1], projects[0], ...projects.slice(2)])
     .filter(p => p && typeof p.title === 'string' && p.published !== false);
   const search = query.trim().toLowerCase();
   const availableProjects = allProjects.filter(project => [project.title, project.category, ...tagsFor(project)].filter(Boolean).join(' ').toLowerCase().includes(search));
@@ -340,7 +337,7 @@ export default function Portfolio() {
           <p className="dialog-lead">{projectDialog.description}</p>
           {projectDialog.highlights?.length > 0 && <div className="about-disciplines"><h3>Project details</h3><ul className="project-highlights">{projectDialog.highlights.map(item => <li key={item}>{item}</li>)}</ul></div>}
           <p className="case-technologies">{tagsFor(projectDialog).join(' · ')}</p>
-          <div className="dialog-actions">{(projectDialog.liveUrl || projectDialog.live_url) && <ExternalLink href={projectDialog.liveUrl || projectDialog.live_url}>Visit project</ExternalLink>}{projectDialog.androidUrl && <a className="text-link" href={projectDialog.androidUrl} download>Get the Android app<span aria-hidden="true">↓</span></a>}{(projectDialog.githubUrl || projectDialog.repo_url) && <ExternalLink href={projectDialog.githubUrl || projectDialog.repo_url}>View source</ExternalLink>}</div>
+          <div className="dialog-actions">{(projectDialog.liveUrl || projectDialog.live_url) && <ExternalLink href={projectDialog.liveUrl || projectDialog.live_url}>Visit project</ExternalLink>}{(projectDialog.githubUrl || projectDialog.repo_url) && <ExternalLink href={projectDialog.githubUrl || projectDialog.repo_url}>View source</ExternalLink>}</div>
         </Dialog>}
       </div>
     </MotionConfig>
