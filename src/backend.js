@@ -187,10 +187,6 @@ export async function saveProjectsList(projects) {
   if (!supabase) return;
   try {
     const cleanProjects = (projects || []).map((p, idx) => normalizeProject(p, idx)).filter(Boolean);
-    await supabase.from('site_settings').upsert({
-      key: 'projects_list',
-      value: JSON.stringify(cleanProjects)
-    });
     for (let i = 0; i < cleanProjects.length; i++) {
       const p = cleanProjects[i];
       const dbRow = {
@@ -205,13 +201,23 @@ export async function saveProjectsList(projects) {
         published: p.published !== false,
         sort_order: i + 1
       };
+      // A project added in this session has no database id yet, so look for its row by title before adding one.
+      if (typeof p.id !== 'number') {
+        const { data } = await supabase.from('projects').select('id').eq('title', p.title).limit(1);
+        if (data?.[0]?.id) p.id = data[0].id;
+      }
       if (typeof p.id === 'number') {
         await supabase.from('projects').update(dbRow).eq('id', p.id);
       } else {
-        const { data } = await supabase.from('projects').upsert(dbRow).select();
+        const { data } = await supabase.from('projects').insert(dbRow).select();
         if (data?.[0]?.id) p.id = data[0].id;
       }
     }
+    // Saved last, so the list keeps the database ids.
+    await supabase.from('site_settings').upsert({
+      key: 'projects_list',
+      value: JSON.stringify(cleanProjects)
+    });
   } catch (err) {
     console.error('saveProjectsList error:', err);
   }
